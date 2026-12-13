@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-13)
 
 First release: a Snowflake cost forecast for dbt pull requests, as a CLI and a GitHub
 Action.

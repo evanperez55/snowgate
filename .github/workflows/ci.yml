@@ -26,6 +26,33 @@ jobs:
         if: matrix.python == '3.10'
         run: uv run --with sqlglot==30.32.0 pytest -q
 
+  # Maintainer commits use GitHub's noreply address, so no personal email address is
+  # merged into this repository's history. Checks the commits of pull requests opened
+  # from this repository's own branches; pull requests from forks are not checked:
+  # contributors choose their own address.
+  commit-emails:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Every author and committer email in the pull request is a noreply address
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          bad=$(git log --format='%h %ae %ce' "$BASE..$HEAD" | awk '{ for (i = 2; i <= 3; i++) if ($i !~ /@users\.noreply\.github\.com$/ && $i != "noreply@github.com") { print $1; break } }')
+          if [ -n "$bad" ]; then
+            echo "::error title=commit email::Commits with an author or committer email that is not a GitHub noreply address (listed below)"
+            echo "$bad"
+            echo "Fix: git config user.email <id>+<login>@users.noreply.github.com, rewrite the commits, force-push."
+            exit 1
+          fi
+          echo "$(git rev-list --count "$BASE..$HEAD") commits checked"
+
   # Runs the action exactly as a user would, on the demo manifests, without commenting.
   action-selftest:
     runs-on: ubuntu-latest
