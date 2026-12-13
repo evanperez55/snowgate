@@ -227,8 +227,8 @@ def render_markdown(
         )
     else:
         lines.append(
-            "- EXPLAIN was not used (no `--snowflake`), so new and rewritten queries are not "
-            "sized: only changes the cost history can price are."
+            "- EXPLAIN was not used (snowgate was not connected to Snowflake), so new and "
+            "rewritten queries are not sized: only changes the cost history can price are."
         )
     if totals.floors:
         lines.append(
