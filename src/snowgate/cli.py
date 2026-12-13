@@ -32,6 +32,12 @@ from .rules import normalize_size, run_rules
 EXIT_OK, EXIT_GATE, EXIT_USAGE, EXIT_ERROR = 0, 1, 2, 3
 
 
+class UsageError(Exception):
+    """snowgate was called wrongly: the message is printed and the exit code is 2.
+    Use it, never SystemExit with a message: Python exits 1 for that, which is the
+    gate-failed code (a test keeps SystemExit out of the commands)."""
+
+
 def _env_float(name: str, default: float) -> float:
     value = os.environ.get(name)
     return float(value) if value else default
@@ -53,7 +59,7 @@ def snowflake_connection():
     try:
         import snowflake.connector  # type: ignore[import-not-found]
     except ImportError as exc:
-        raise SystemExit(
+        raise RuntimeError(
             "snowflake-connector-python is not installed: pip install 'snowgate[snowflake]'"
         ) from exc
     params = {
@@ -96,7 +102,7 @@ def _parse_sizes(pairs: list[str]) -> dict[str, str]:
     for pair in pairs:
         name, _, size = pair.partition("=")
         if not name or not normalize_size(size):
-            raise SystemExit(
+            raise UsageError(
                 f"--warehouse-size expects NAME=SIZE (e.g. TRANSFORM_WH=MEDIUM), got {pair!r}"
             )
         sizes[name.strip()] = size.strip()
@@ -134,7 +140,7 @@ def cmd_check(args: argparse.Namespace) -> int:
         if connection is not None:
             connection.close()
 
-    findings = run_rules(changes, sizes)
+    findings = run_rules(changes, sizes, history)
     tot = totals(estimates)
     fail_on = {s.strip() for s in (args.fail_on or "").split(",") if s.strip()}
     bad = fail_on - {"high", "medium", "info"}
@@ -153,7 +159,15 @@ def cmd_check(args: argparse.Namespace) -> int:
     errors = explainer.errors if isinstance(explainer, SnowflakeExplainer) else None
 
     markdown = render_markdown(
-        estimates, findings, tot, args.credit_price, history, gate, errors, notes
+        estimates,
+        findings,
+        tot,
+        args.credit_price,
+        history,
+        gate,
+        errors,
+        notes,
+        explain_used=not isinstance(explainer, NullExplainer),
     )
     output = (
         render_json(estimates, findings, tot, args.credit_price, gate)
@@ -175,9 +189,15 @@ def cmd_check(args: argparse.Namespace) -> int:
         repo = os.environ.get("GITHUB_REPOSITORY")
         pr = pr_number_from_event()
         if token and repo and pr:
-            result = GitHubClient(token, os.environ.get("GITHUB_API_URL", "https://api.github.com"))
-            action = result.upsert_report(repo, pr, markdown)
-            print(f"snowgate: PR comment {action} on {repo}#{pr}", file=sys.stderr)
+            client = GitHubClient(token, os.environ.get("GITHUB_API_URL", "https://api.github.com"))
+            try:
+                action = client.upsert_report(repo, pr, markdown)
+            except OSError as exc:  # urllib's HTTPError and URLError are OSErrors
+                # The forecast and the gate do not depend on the comment: a token that
+                # cannot write (every pull request from a fork) must not fail the check.
+                _warn(comment_failure(exc))
+            else:
+                print(f"snowgate: PR comment {action} on {repo}#{pr}", file=sys.stderr)
         else:
             print(
                 "snowgate: --github-comment needs GITHUB_TOKEN, GITHUB_REPOSITORY and a "
@@ -188,6 +208,27 @@ def cmd_check(args: argparse.Namespace) -> int:
     return EXIT_GATE if gate.failed else EXIT_OK
 
 
+def comment_failure(exc: OSError) -> str:
+    """Why the PR comment could not be posted, and what fixes it."""
+    code = getattr(exc, "code", None)
+    if code in (401, 403, 404):
+        return (
+            f"could not post the PR comment (HTTP {code}): the token may not write to "
+            "pull requests. Give the job `permissions: pull-requests: write`; pull requests "
+            "from forks always get a read-only token. The report and the gate are unaffected."
+        )
+    detail = f"HTTP {code}" if code else str(getattr(exc, "reason", exc))
+    return f"could not post the PR comment ({detail}). The report and the gate are unaffected."
+
+
+def _warn(message: str) -> None:
+    print(f"snowgate: warning: {message}", file=sys.stderr)
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        # A workflow command: shows as a warning annotation on the run. On stderr, so a
+        # report written to stdout stays clean.
+        print(f"::warning title=snowgate::{message}", file=sys.stderr)
+
+
 def _window(args: argparse.Namespace):
     """(since, until, window_days) from --since/--until, or (None, None, --days)."""
     since = getattr(args, "since", None)
@@ -195,10 +236,10 @@ def _window(args: argparse.Namespace):
     if since is None and until is None:
         return None, None, float(args.days)
     if since is None or until is None:
-        raise SystemExit("--since and --until go together")
+        raise UsageError("--since and --until go together")
     start, end = parse_ts(since), parse_ts(until)
     if end <= start:
-        raise SystemExit("--until must be after --since")
+        raise UsageError("--until must be after --since")
     return start, end, window_days_between(start, end)
 
 
@@ -217,14 +258,16 @@ def cmd_history(args: argparse.Namespace) -> int:
     generated = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     since, until, days = _window(args)
     if args.from_csv:
-        rows = rows_from_csv(args.from_csv)
+        rows = rows_from_csv(args.from_csv, require=("node_id", "start_time", "end_time"))
         if since is not None:
             rows = [r for r in rows if since <= parse_ts(r["start_time"]) < until]
     else:
         rows = _snowflake_history_rows(history_sql(args.days, since, until))
     history = aggregate(rows, window_days=days, generated_at=generated)
     if args.warehouses_csv:
-        history.warehouses = warehouses_from_rows(rows_from_csv(args.warehouses_csv))
+        history.warehouses = warehouses_from_rows(
+            rows_from_csv(args.warehouses_csv, require=("warehouse_name",))
+        )
     elif not args.from_csv:
         try:
             wh_rows = _snowflake_history_rows(warehouse_sql(args.days, since, until))
@@ -237,7 +280,9 @@ def cmd_history(args: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
     if args.dynamic_csv:
-        history.dynamic_tables = dynamic_tables_from_rows(rows_from_csv(args.dynamic_csv))
+        history.dynamic_tables = dynamic_tables_from_rows(
+            rows_from_csv(args.dynamic_csv, require=("qualified_name",))
+        )
     elif not args.from_csv:
         try:
             dt_rows = _snowflake_history_rows(dynamic_sql(args.days, since, until))
@@ -496,6 +541,9 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)
+    except UsageError as exc:
+        print(f"snowgate: {exc}", file=sys.stderr)
+        return EXIT_USAGE
     except SystemExit:
         raise
     except Exception as exc:  # noqa: BLE001

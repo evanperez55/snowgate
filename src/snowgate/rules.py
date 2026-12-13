@@ -9,12 +9,15 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import sqlglot
 from sqlglot import exp
 
 from .manifest import Change, Model, filters_on_is_incremental, strip_config
+
+if TYPE_CHECKING:  # history imports normalize_size from this module
+    from .history import History
 
 Severity = Literal["high", "medium", "info"]
 SEVERITY_ORDER = {"high": 0, "medium": 1, "info": 2}
@@ -547,11 +550,45 @@ def _cartesian(change: Change) -> list[Finding]:
     return findings
 
 
-def _warehouse(change: Change, sizes: dict[str, str]) -> list[Finding]:
+def _history_size(history: History | None, name: str) -> str | None:
+    """The size the cost history recorded for a warehouse, when its models agree on one."""
+    if history is None:
+        return None
+    sizes = {
+        m.warehouse_size
+        for m in history.models.values()
+        if m.warehouse and m.warehouse.upper() == name.upper() and m.warehouse_size
+    }
+    return sizes.pop() if len(sizes) == 1 else None
+
+
+def _warehouse(
+    change: Change, sizes: dict[str, str], history: History | None = None
+) -> list[Finding]:
     if change.kind != "modified" or "snowflake_warehouse" not in change.config_changes:
         return []
     old, new = change.config_changes["snowflake_warehouse"]
-    old_size, new_size = normalize_size(sizes.get(old or "")), normalize_size(sizes.get(new or ""))
+
+    def named(name: str | None) -> str | None:
+        if not name:
+            return None
+        return normalize_size(sizes.get(name)) or _history_size(history, name)
+
+    old_size, new_size = named(old), named(new)
+    old_text = f"{old} ({old_size})" if old else "default"
+    new_text = f"{new} ({new_size})" if new else "default"
+    if not old and history is not None:
+        # The profile's default warehouse is not named in the manifest. For a model
+        # leaving it, the cost history shows where the model runs today.
+        cost = history.get(change.unique_id)
+        if (
+            cost is not None
+            and cost.warehouse
+            and cost.warehouse_size
+            and (not new or cost.warehouse.upper() != new.upper())
+        ):
+            old_size = cost.warehouse_size
+            old_text = f"{cost.warehouse} ({old_size}, where it runs today)"
     if old_size and new_size:
         ratio = WAREHOUSE_CREDITS_PER_HOUR[new_size] / WAREHOUSE_CREDITS_PER_HOUR[old_size]
         if ratio > 1:
@@ -561,7 +598,7 @@ def _warehouse(change: Change, sizes: dict[str, str]) -> list[Finding]:
                     "high" if ratio >= 4 else "medium",
                     change.unique_id,
                     change.name,
-                    f"Warehouse changed {old} ({old_size}) -> {new} ({new_size}): "
+                    f"Warehouse changed {old_text} -> {new_text}: "
                     f"{ratio:g}x credits per hour. Cost rises unless the query speeds up "
                     "by the same factor.",
                     "Benchmark the model on both sizes before switching.",
@@ -574,12 +611,22 @@ def _warehouse(change: Change, sizes: dict[str, str]) -> list[Finding]:
                     "info",
                     change.unique_id,
                     change.name,
-                    f"Warehouse changed {old} ({old_size}) -> {new} ({new_size}): "
+                    f"Warehouse changed {old_text} -> {new_text}: "
                     "smaller warehouse, likely cheaper.",
                     "Watch run time for spilling to remote storage.",
                 )
             ]
         return []
+    # A size is missing. Say which: asking for --warehouse-size helps only for a
+    # warehouse that has a name, and the profile's default has none in the manifest.
+    unknown = [name for name, size in ((old, old_size), (new, new_size)) if name and not size]
+    if unknown:
+        fix = f"Pass --warehouse-size {unknown[0]}=SIZE so the cost change can be sized."
+    else:
+        fix = (
+            "Compare the two sizes yourself: the default is the warehouse in the dbt "
+            "profile, which the manifest does not name."
+        )
     return [
         Finding(
             "SG004",
@@ -588,7 +635,7 @@ def _warehouse(change: Change, sizes: dict[str, str]) -> list[Finding]:
             change.name,
             f"Warehouse changed {old or 'default'} -> {new or 'default'} "
             "(size unknown to snowgate).",
-            "Pass --warehouse-size NAME=SIZE so the cost change can be sized.",
+            fix,
         )
     ]
 
@@ -857,8 +904,12 @@ def ignored_rules(model: Model) -> set[str]:
 
 
 def run_rules(
-    changes: list[Change], warehouse_sizes: dict[str, str] | None = None
+    changes: list[Change],
+    warehouse_sizes: dict[str, str] | None = None,
+    history: History | None = None,
 ) -> list[Finding]:
+    """`history` is optional evidence for SG004 only: the sizes of warehouses the cost
+    history saw, and where a model on the profile's default warehouse runs today."""
     sizes = warehouse_sizes or {}
     findings: list[Finding] = []
     for change in changes:
@@ -868,7 +919,7 @@ def run_rules(
         found += _materialization(change)
         found += _incremental_filter(change)
         found += _cartesian(change)
-        found += _warehouse(change, sizes)
+        found += _warehouse(change, sizes, history)
         found += _full_refresh(change)
         found += _merge_predicates(change)
         found += _clustering(change)

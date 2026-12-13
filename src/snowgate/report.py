@@ -122,6 +122,7 @@ def render_markdown(
     gate: GateResult,
     explain_errors: dict[str, str] | None = None,
     notes: list[str] | None = None,
+    explain_used: bool = True,
 ) -> str:
     lines = [MARKER]
     if not estimates:
@@ -219,10 +220,16 @@ def render_markdown(
         )
     else:
         lines.append("- No cost history supplied, so changes can be flagged but not priced.")
-    lines.append(
-        "- Changed queries are compared with Snowflake `EXPLAIN` (bytes after pruning, "
-        "no warehouse used). Bytes are a proxy for compute, hence the ranges."
-    )
+    if explain_used:
+        lines.append(
+            "- Changed queries are compared with Snowflake `EXPLAIN` (bytes after pruning, "
+            "no warehouse used). Bytes are a proxy for compute, hence the ranges."
+        )
+    else:
+        lines.append(
+            "- EXPLAIN was not used (no `--snowflake`), so new and rewritten queries are not "
+            "sized: only changes the cost history can price are."
+        )
     if totals.floors:
         lines.append(
             f'- {totals.floors} forecast(s) marked "or higher" price only what scanned '

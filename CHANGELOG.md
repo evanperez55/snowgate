@@ -79,3 +79,26 @@ Action.
   EXPLAIN, not from the model's first full build: every run now merges the whole
   source, which billed 1.7-10.5x what the first build predicted.
 - Release workflow: PyPI Trusted Publishing on a version tag, with a manual dry run.
+- Found by running snowgate as a new user would, on a real pull request against a real
+  account (2026-12-13):
+  - A pull request comment that cannot be posted (a read-only token, which every pull
+    request from a fork gets) is a warning. It used to end the run with exit 3, on a
+    change that passed.
+  - A usage mistake never exits 1, the gate-failed code: a malformed
+    `--warehouse-size`, `--since` without `--until`, and a missing Snowflake connector
+    did.
+  - SG004 sizes a move off the profile's default warehouse from the cost history, and
+    takes a named warehouse's size from the history when `--warehouse-size` is not
+    passed. It used to say "size unknown" next to a cost table that had sized the move.
+  - `snowgate audit` lists as ghosts only models of the audited project. Models of
+    other dbt projects on the same account are counted in one line.
+  - A file that is not a dbt manifest (another dbt artifact, for example) and a CSV
+    that is not the export of `snowgate sql` are errors. They used to read as an empty
+    project and an empty history.
+  - The report no longer says changed queries were compared with EXPLAIN when no
+    EXPLAIN ran. Small numbers in the audit are never in exponent form.
+  - `python -m snowgate` works.
+- `examples/workflows/snowgate-no-credentials.yml`: the rules and prices from a
+  committed history file, with no Snowflake credentials in CI.
+- Manifests of dbt-core 1.2 to 1.12 give the same report on the demo project; tests keep
+  the oldest layout (1.2) and the last before the current one (1.7).

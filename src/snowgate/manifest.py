@@ -95,7 +95,17 @@ def _normalize(value: Any) -> Any:
 
 
 def load_manifest(path: str | Path) -> dict[str, Model]:
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{path} is not JSON ({exc}): pass dbt's target/manifest.json") from exc
+    # Another dbt artifact (run_results.json, catalog.json) parses as JSON and would
+    # read as a project with no models, which makes every model of the other side "new".
+    if not isinstance(data, dict) or not isinstance(data.get("nodes"), dict):
+        raise ValueError(
+            f'{path} is not a dbt manifest (no "nodes"): pass target/manifest.json '
+            "from `dbt compile` or `dbt parse`"
+        )
     return models_from_manifest(data)
 
 

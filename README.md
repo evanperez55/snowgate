@@ -105,6 +105,11 @@ snowgate check --base prod/manifest.json --head target/manifest.json \
 works, what does not and the grant or setting that fixes it, so a missing privilege
 shows up there and not as "not sized" on a pull request.
 
+snowgate reads the `manifest.json` of dbt-core 1.2 to 1.12: the demo project compiled by
+each minor version in that range gives the same report. dbt Fusion is not tested.
+`dbt parse` is enough for the rules and for prices from the history; EXPLAIN needs the
+compiled SQL that `dbt compile` writes.
+
 ## Audit a whole project
 
 No pull request needed:
@@ -115,7 +120,8 @@ snowgate audit --manifest target/manifest.json --history snowgate-history.json
 
 It lists the most expensive models, risky patterns already merged (ranked by what the
 affected model costs), tables rebuilt many times a day, and **ghost models**: models that
-are no longer in the project but still run in Snowflake, usually from an old job.
+are no longer in the project but still run in Snowflake, usually from an old job. Models
+of other dbt projects on the same account are counted in one line, not listed as ghosts.
 Example output: [docs/demo-audit.md](https://github.com/evanperez55/snowgate/blob/main/docs/demo-audit.md).
 
 `snowgate history` also takes `--since` / `--until` to leave out a backfill or an
@@ -137,6 +143,15 @@ incident from the baseline.
 
 A complete workflow (compile both sides, comment, gate), with the setup steps, is in
 [examples/workflows/snowgate.yml](https://github.com/evanperez55/snowgate/blob/main/examples/workflows/snowgate.yml).
+
+To try it without giving CI any Snowflake credentials, start from
+[examples/workflows/snowgate-no-credentials.yml](https://github.com/evanperez55/snowgate/blob/main/examples/workflows/snowgate-no-credentials.yml):
+the rules on every pull request, and prices from a history file you commit. It uses
+`dbt parse`, which never connects.
+
+The comment needs `pull-requests: write` on the job. A pull request from a fork gets a
+read-only token whatever the workflow says: snowgate then warns that it could not
+comment, and the report (in the job summary) and the gate are unaffected.
 
 Exit codes: `0` passed, `1` gate failed, `2` usage error, `3` snowgate itself failed. A
 broken snowgate run never looks like an expensive pull request.

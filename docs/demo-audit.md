@@ -21,7 +21,7 @@
 |---|---|---|
 | `model.shop.legacy_region_report` | 24 | $86 |
 
-Usually an old job, another branch's schedule, or a second project with the same model names. Find the job by `node_id` in `QUERY_HISTORY` and turn it off.
+Usually an old job or another branch's schedule. Find the job by `node_id` in `QUERY_HISTORY` and turn it off.
 
 ### Tables rebuilt many times a day
 

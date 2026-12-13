@@ -42,6 +42,23 @@ class AuditResult:
     ghosts: list[tuple[ModelCost, float]] = field(default_factory=list)
     rebuild_heavy: list[tuple[Model, ModelCost, float]] = field(default_factory=list)
     window_days: float | None = None
+    # Other dbt projects whose models ran on the account: (project, models, USD/month).
+    other_projects: list[tuple[str, int, float]] = field(default_factory=list)
+
+
+def _project(unique_id: str) -> str:
+    """The dbt project (or package) of `model.<project>.<name>`."""
+    parts = unique_id.split(".")
+    return parts[1] if len(parts) >= 3 else ""
+
+
+def _plain(value: float) -> str:
+    """Three significant digits, never in exponent form (`.3g` prints 0.0000381 as
+    3.81e-05 and 1440 as 1.44e+03)."""
+    text = f"{value:.3g}"
+    if "e" not in text:
+        return text
+    return f"{float(text):.12f}".rstrip("0").rstrip(".")
 
 
 def run_audit(
@@ -77,9 +94,22 @@ def run_audit(
         ranked = sorted(in_project, key=lambda mc: -usd(mc[1]))
         result.top = [(m, c, usd(c)) for m, c in ranked[:top_n]]
 
+        # A ghost is a model of this project (or one of its packages) that still runs but
+        # is no longer in the manifest. Several dbt projects often share one account:
+        # another project's models are not ghosts of this one, so they are only counted.
+        projects = {_project(uid) for uid in models}
+        missing = [(uid, c) for uid, c in history.models.items() if uid not in models]
         result.ghosts = sorted(
-            ((c, usd(c)) for uid, c in history.models.items() if uid not in models),
+            ((c, usd(c)) for uid, c in missing if _project(uid) in projects),
             key=lambda cu: -cu[1],
+        )
+        others: dict[str, list[float]] = {}
+        for uid, c in missing:
+            if _project(uid) not in projects:
+                others.setdefault(_project(uid) or "?", []).append(usd(c))
+        result.other_projects = sorted(
+            ((name, len(costs), sum(costs)) for name, costs in others.items()),
+            key=lambda t: (-t[2], t[0]),
         )
 
         for uid, model in models.items():
@@ -160,8 +190,8 @@ def render_audit_markdown(result: AuditResult) -> str:
             if cost.warehouse_size:
                 wh += f" ({cost.warehouse_size})"
             lines.append(
-                f"| `{_short(cost.unique_id)}` | {mat} | {cost.runs_per_day:.3g} | "
-                f"{cost.credits_per_run:.3g} | {wh} | {_money(monthly, sign=False)} |"
+                f"| `{_short(cost.unique_id)}` | {mat} | {_plain(cost.runs_per_day)} | "
+                f"{_plain(cost.credits_per_run)} | {wh} | {_money(monthly, sign=False)} |"
             )
         lines.append("")
 
@@ -172,12 +202,28 @@ def render_audit_markdown(result: AuditResult) -> str:
         lines.append("|---|---|---|")
         for cost, monthly in result.ghosts:
             lines.append(
-                f"| `{cost.unique_id}` | {cost.runs_per_day:.3g} | {_money(monthly, sign=False)} |"
+                f"| `{cost.unique_id}` | {_plain(cost.runs_per_day)} | "
+                f"{_money(monthly, sign=False)} |"
             )
         lines.append("")
         lines.append(
-            "Usually an old job, another branch's schedule, or a second project with the same "
-            "model names. Find the job by `node_id` in `QUERY_HISTORY` and turn it off."
+            "Usually an old job or another branch's schedule. Find the job by `node_id` in "
+            "`QUERY_HISTORY` and turn it off."
+        )
+        lines.append("")
+
+    if result.other_projects:
+        shown = ", ".join(
+            f"`{name}` ({count} model{'s' if count != 1 else ''}, "
+            f"{_money(monthly, sign=False)}/month)"
+            for name, count, monthly in result.other_projects[:5]
+        )
+        more = len(result.other_projects) - 5
+        if more > 0:
+            shown += f" and {more} more"
+        lines.append(
+            f"Other dbt projects also ran on this account in the window: {shown}. They are "
+            "not part of this audit: run it with each project's own manifest."
         )
         lines.append("")
 
@@ -188,7 +234,7 @@ def render_audit_markdown(result: AuditResult) -> str:
         lines.append("|---|---|---|---|")
         for model, cost, monthly in result.rebuild_heavy:
             lines.append(
-                f"| `{model.name}` | {cost.runs_per_day:.3g} | {_money(monthly, sign=False)} | "
+                f"| `{model.name}` | {_plain(cost.runs_per_day)} | {_money(monthly, sign=False)} | "
                 "Make it incremental, or run it less often if readers can wait. |"
             )
         lines.append("")
@@ -207,7 +253,7 @@ def render_audit_markdown(result: AuditResult) -> str:
             )
         lines.append("")
 
-    if not (result.top or result.findings or result.ghosts):
+    if not (result.top or result.findings or result.ghosts or result.other_projects):
         lines.append("Nothing to report.")
     return "\n".join(lines) + "\n"
 
@@ -224,6 +270,10 @@ def render_audit_json(result: AuditResult) -> str:
                 for _, c, u in result.top
             ],
             "ghosts": [{"unique_id": c.unique_id, "monthly_usd": u} for c, u in result.ghosts],
+            "other_projects": [
+                {"project": name, "models": count, "monthly_usd": monthly}
+                for name, count, monthly in result.other_projects
+            ],
             "rebuild_heavy": [
                 {"unique_id": m.unique_id, "monthly_usd": u, "runs_per_day": c.runs_per_day}
                 for m, c, u in result.rebuild_heavy
