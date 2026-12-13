@@ -99,7 +99,9 @@ Action.
     EXPLAIN ran. Small numbers in the audit are never in exponent form.
   - `snowgate verify` counts a removed model as inside when it stopped running. Its
     forecast is one figure with no range, so the saving measured in another window
-    never matched it and every removal read as a miss.
+    never matched it and every removal read as a miss. "Stopped" needs evidence:
+    the time after the merge must hold at least two of the model's usual runs, with
+    other models measured there; before that the verdict is `no data`.
   - `python -m snowgate` works.
 - `examples/workflows/snowgate-no-credentials.yml`: the rules and prices from a
   committed history file, with no Snowflake credentials in CI.

@@ -60,7 +60,9 @@ def test_added_model_costs_nothing_before_and_removed_nothing_after():
     uid = "model.p.new"
     (v,) = compare(_forecast(uid, "added", 30, 6, 150), _history(), _history(_cost(uid, 1.0)))
     assert v.before_month == 0 and v.status == "inside"
-    (v,) = compare(_forecast(uid, "removed", -30, -30, -30), _history(_cost(uid, 1.0)), _history())
+    # Removed: nothing after, in a week in which another model was measured.
+    after = _history(_cost("model.p.other", 1.0))
+    (v,) = compare(_forecast(uid, "removed", -30, -30, -30), _history(_cost(uid, 1.0)), after)
     assert v.after_month == 0 and v.status == "inside"
 
 
@@ -162,7 +164,17 @@ def test_verify_rejects_a_markdown_report(demo_paths, tmp_path):
 
 
 @pytest.mark.parametrize(
-    "days, text", [(7, "7 days"), (1.5, "1.5 days"), (0.25, "6 hours"), (0.0049, "7 minutes")]
+    "days, text",
+    [
+        (7, "7 days"),
+        (1.5, "1.5 days"),
+        (0.25, "6 hours"),
+        (0.0049, "7 minutes"),
+        # Singular: a real comment read "7 days before and 1 hours after the merge".
+        (1, "1 day"),
+        (1 / 24, "1 hour"),
+        (0.0001, "1 minute"),
+    ],
 )
 def test_window_lengths_read_naturally(days, text):
     from snowgate.verify import _span
