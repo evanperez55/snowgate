@@ -1,0 +1,188 @@
+{
+  "metadata": {
+    "dbt_version": "1.12.8",
+    "dbt_schema_version": "https://schemas.getdbt.com/dbt/manifest/v12.json"
+  },
+  "nodes": {
+    "model.shop.agg_daily_revenue": {
+      "resource_type": "model",
+      "name": "agg_daily_revenue",
+      "unique_id": "model.shop.agg_daily_revenue",
+      "config": {
+        "materialized": "table",
+        "incremental_strategy": null,
+        "unique_key": null,
+        "snowflake_warehouse": null,
+        "cluster_by": null,
+        "automatic_clustering": null,
+        "full_refresh": null,
+        "incremental_predicates": null,
+        "enabled": true,
+        "tags": []
+      },
+      "raw_code": "{{ config(materialized='table') }}\n\nselect ordered_at as order_date, sum(amount) as revenue\nfrom {{ ref('fct_orders') }}\ngroup by 1",
+      "compiled_code": "\n\nselect ordered_at as order_date, sum(amount) as revenue\nfrom \"shop\".\"main\".\"fct_orders\"\ngroup by 1",
+      "depends_on": {
+        "nodes": [
+          "model.shop.fct_orders"
+        ]
+      },
+      "original_file_path": "models/agg_daily_revenue.sql",
+      "checksum": {
+        "name": "sha256",
+        "checksum": "1c688d7fa9306ec5dd967b725ab113509f175d50ccd7f4f98b981306c83ca971"
+      }
+    },
+    "model.shop.dim_customers": {
+      "resource_type": "model",
+      "name": "dim_customers",
+      "unique_id": "model.shop.dim_customers",
+      "config": {
+        "materialized": "table",
+        "incremental_strategy": null,
+        "unique_key": null,
+        "snowflake_warehouse": "TRANSFORM_WH",
+        "cluster_by": null,
+        "automatic_clustering": null,
+        "full_refresh": null,
+        "incremental_predicates": null,
+        "enabled": true,
+        "tags": [
+          "daily"
+        ]
+      },
+      "raw_code": "{{ config(materialized='table', snowflake_warehouse='TRANSFORM_WH', tags=['daily']) }}\n\nselect c.customer_id, c.name, c.region, count(o.order_id) as orders, sum(o.amount) as lifetime_value\nfrom {{ ref('stg_customers') }} c\nleft join {{ ref('fct_orders') }} o on o.customer_id = c.customer_id\ngroup by 1, 2, 3",
+      "compiled_code": "\n\nselect c.customer_id, c.name, c.region, count(o.order_id) as orders, sum(o.amount) as lifetime_value\nfrom \"shop\".\"main\".\"stg_customers\" c\nleft join \"shop\".\"main\".\"fct_orders\" o on o.customer_id = c.customer_id\ngroup by 1, 2, 3",
+      "depends_on": {
+        "nodes": [
+          "model.shop.stg_customers",
+          "model.shop.fct_orders"
+        ]
+      },
+      "original_file_path": "models/dim_customers.sql",
+      "checksum": {
+        "name": "sha256",
+        "checksum": "270dcf1504a5e7ef124df812fe0dd0ec4ccc52e93e2c0188ccd1510373639c1f"
+      }
+    },
+    "model.shop.fct_orders": {
+      "resource_type": "model",
+      "name": "fct_orders",
+      "unique_id": "model.shop.fct_orders",
+      "config": {
+        "materialized": "incremental",
+        "incremental_strategy": null,
+        "unique_key": "order_id",
+        "snowflake_warehouse": "TRANSFORM_WH",
+        "cluster_by": null,
+        "automatic_clustering": null,
+        "full_refresh": null,
+        "incremental_predicates": [
+          "DBT_INTERNAL_DEST.ordered_at > current_date - 7"
+        ],
+        "enabled": true,
+        "tags": []
+      },
+      "raw_code": "{{ config(\n    materialized='incremental',\n    unique_key='order_id',\n    incremental_predicates=[\"DBT_INTERNAL_DEST.ordered_at > current_date - 7\"],\n    snowflake_warehouse='TRANSFORM_WH'\n) }}\n\nselect o.order_id, o.customer_id, c.region, o.amount, o.ordered_at\nfrom {{ ref('stg_orders') }} o\njoin {{ ref('stg_customers') }} c on o.customer_id = c.customer_id\n{% if is_incremental() %}\nwhere o.ordered_at > (select max(ordered_at) from {{ this }})\n{% endif %}",
+      "compiled_code": "\n\nselect o.order_id, o.customer_id, c.region, o.amount, o.ordered_at\nfrom \"shop\".\"main\".\"stg_orders\" o\njoin \"shop\".\"main\".\"stg_customers\" c on o.customer_id = c.customer_id\n",
+      "depends_on": {
+        "nodes": [
+          "model.shop.stg_orders",
+          "model.shop.stg_customers"
+        ]
+      },
+      "original_file_path": "models/fct_orders.sql",
+      "checksum": {
+        "name": "sha256",
+        "checksum": "01ea85a57deccfdfd6f4500a854c4467ccce9de46b158bef4796437ecbc776ea"
+      }
+    },
+    "model.shop.legacy_region_report": {
+      "resource_type": "model",
+      "name": "legacy_region_report",
+      "unique_id": "model.shop.legacy_region_report",
+      "config": {
+        "materialized": "table",
+        "incremental_strategy": null,
+        "unique_key": null,
+        "snowflake_warehouse": null,
+        "cluster_by": null,
+        "automatic_clustering": null,
+        "full_refresh": null,
+        "incremental_predicates": null,
+        "enabled": true,
+        "tags": []
+      },
+      "raw_code": "{{ config(materialized='table') }}\n\nselect region, sum(amount) as revenue\nfrom {{ ref('fct_orders') }}\ngroup by 1",
+      "compiled_code": "\n\nselect region, sum(amount) as revenue\nfrom \"shop\".\"main\".\"fct_orders\"\ngroup by 1",
+      "depends_on": {
+        "nodes": [
+          "model.shop.fct_orders"
+        ]
+      },
+      "original_file_path": "models/legacy_region_report.sql",
+      "checksum": {
+        "name": "sha256",
+        "checksum": "acc080f72377d605494b215ce3769ae311a96e4623276dbf62c04bee81e93842"
+      }
+    },
+    "model.shop.stg_customers": {
+      "resource_type": "model",
+      "name": "stg_customers",
+      "unique_id": "model.shop.stg_customers",
+      "config": {
+        "materialized": "view",
+        "incremental_strategy": null,
+        "unique_key": null,
+        "snowflake_warehouse": null,
+        "cluster_by": null,
+        "automatic_clustering": null,
+        "full_refresh": null,
+        "incremental_predicates": null,
+        "enabled": true,
+        "tags": []
+      },
+      "raw_code": "select id as customer_id, name, region\nfrom {{ ref('raw_customers') }}",
+      "compiled_code": "select id as customer_id, name, region\nfrom \"shop\".\"main\".\"raw_customers\"",
+      "depends_on": {
+        "nodes": [
+          "seed.shop.raw_customers"
+        ]
+      },
+      "original_file_path": "models/stg_customers.sql",
+      "checksum": {
+        "name": "sha256",
+        "checksum": "fb005222a763fe074b6aec91ee9f880d239fd665024c5d0758074bebd212fae6"
+      }
+    },
+    "model.shop.stg_orders": {
+      "resource_type": "model",
+      "name": "stg_orders",
+      "unique_id": "model.shop.stg_orders",
+      "config": {
+        "materialized": "view",
+        "incremental_strategy": null,
+        "unique_key": null,
+        "snowflake_warehouse": null,
+        "cluster_by": null,
+        "automatic_clustering": null,
+        "full_refresh": null,
+        "incremental_predicates": null,
+        "enabled": true,
+        "tags": []
+      },
+      "raw_code": "select id as order_id, customer_id, amount, ordered_at\nfrom {{ ref('raw_orders') }}",
+      "compiled_code": "select id as order_id, customer_id, amount, ordered_at\nfrom \"shop\".\"main\".\"raw_orders\"",
+      "depends_on": {
+        "nodes": [
+          "seed.shop.raw_orders"
+        ]
+      },
+      "original_file_path": "models/stg_orders.sql",
+      "checksum": {
+        "name": "sha256",
+        "checksum": "0ff14e8fe31b925e4769b3c5b1084bb050b110628fc1ff6fa87bd78ea32e587d"
+      }
+    }
+  }
+}

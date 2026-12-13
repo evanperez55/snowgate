@@ -1,0 +1,88 @@
+# .github/workflows/snowgate.yml in your dbt repository.
+# Compiles main and the pull request, prices the difference, comments on the PR.
+#
+# Before the first run:
+# 1. Run the setup SQL in docs/snowflake-setup.md (a read-only role and a key-only user).
+# 2. Add repository secrets SNOWFLAKE_ACCOUNT, SNOWGATE_USER, SNOWGATE_PRIVATE_KEY.
+# 3. Make `dbt compile --target prod` work in CI (a profiles.yml that reads env vars).
+# 4. Edit warehouse-sizes and the limits below.
+name: snowgate
+
+on:
+  pull_request:
+    paths: ["models/**", "macros/**", "dbt_project.yml", "packages.yml"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: snowgate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  cost:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ secrets.SNOWGATE_USER }}
+      SNOWFLAKE_ROLE: SNOWGATE
+      SNOWFLAKE_WAREHOUSE: SNOWGATE_WH
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: head
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.base_ref }}
+          path: base
+
+      - name: Write the private key to a temp file
+        env:
+          KEY: ${{ secrets.SNOWGATE_PRIVATE_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/snowgate_key.p8"
+          echo "SNOWFLAKE_PRIVATE_KEY_PATH=$RUNNER_TEMP/snowgate_key.p8" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet dbt-snowflake
+
+      # Compile (not run) both sides so EXPLAIN can read each model's SQL. Both compile
+      # against production, so refs resolve to the tables the PR would replace.
+      - name: Compile main and PR
+        run: |
+          for side in base head; do
+            (cd "$side" && dbt deps && dbt compile --target prod)
+          done
+
+      - id: snowgate
+        uses: evanperez55/snowgate@v0
+        with:
+          base-manifest: base/target/manifest.json
+          head-manifest: head/target/manifest.json
+          history-from-snowflake: "true"   # last 30 days, cached for a day
+          snowflake-explain: "true"
+          # If this workflow (or an earlier job) builds the changed models, e.g.
+          # `dbt build --select state:modified+ --defer --favor-state --state ../base/target`,
+          # pass its run_results.json: those models are then priced from their measured
+          # run time. (--favor-state: read unbuilt models from production, never from a
+          # table an earlier build left in the CI schema.)
+          # ci-run-results: head/target/run_results.json
+          credit-price: "3.00"
+          warehouse-sizes: |
+            TRANSFORM_WH=MEDIUM
+            TRANSFORM_XL_WH=XLARGE
+          fail-above: "500"   # block merges that add more than $500/month
+          fail-on: high
+
+      # Keep the forecast so `snowgate verify` can check it against real costs after merge.
+      - if: always() && steps.snowgate.outputs.forecast != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: snowgate-forecast
+          path: ${{ steps.snowgate.outputs.forecast }}
+          retention-days: 90

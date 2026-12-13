@@ -1,0 +1,13 @@
+{
+  "snowgate_ci": 1,
+  "builds": {
+    "model.shop.agg_daily_revenue": {
+      "unique_id": "model.shop.agg_daily_revenue",
+      "seconds": 90.0,
+      "source": "query history",
+      "warehouse": "CI_WH",
+      "warehouse_size": "MEDIUM",
+      "full_build": true
+    }
+  }
+}

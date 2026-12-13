@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "site/index.html"
+        ],
+        "createdAt": "2026-12-06T05:46:15.497Z",
+        "reason": "Claude, 2026-12-06: .band sets padding-block clamp(28px,4vw,64px) (site/index.html:26); real renders at 390 and 1280 px in light and dark show the #rules, #install and #waitlist bands inset 28-64 px top and bottom"
+      }
+    ]
+  }
+}

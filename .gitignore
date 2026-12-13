@@ -1,0 +1,27 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+examples/*/target/
+examples/*/logs/
+/logs/
+examples/*/dbt_packages/
+*.duckdb
+snowgate-history.json
+.env
+examples/validation/state.json
+examples/validation/work/
+.user.yml
+examples/validation/state-*.json
+examples/validation/work-*/
+examples/benchmark/state*.json
+examples/benchmark/work*/
+
+# Impeccable design hook cache (local)
+.impeccable/hook.cache.json
+examples/benchmark2/state*.json
+examples/benchmark2/work*/

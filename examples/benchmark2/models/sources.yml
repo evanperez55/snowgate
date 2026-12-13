@@ -1,0 +1,17 @@
+version: 2
+sources:
+  - name: raw2
+    # Copies of TPC-H SF100 sorted by date (examples/benchmark2/setup.sql).
+    database: SNOWGATE_VAL
+    schema: RAW2
+    tables:
+      - name: orders
+      - name: lineitem
+  - name: tpch
+    database: SNOWFLAKE_SAMPLE_DATA
+    schema: TPCH_SF100
+    tables:
+      - name: customer
+      - name: part
+      - name: supplier
+      - name: nation

@@ -1,0 +1,189 @@
+# Marketplace names must be unique and may not match a GitHub user or organization
+# (a user "SnowGate" exists), so the listing name is longer than the tool's.
+name: snowgate dbt cost forecast
+description: Snowflake cost forecast for dbt pull requests. Comments the monthly cost change and can block expensive merges.
+author: Neurova
+branding:
+  icon: dollar-sign
+  color: blue
+
+inputs:
+  base-manifest:
+    description: manifest.json of the target branch (usually production).
+    required: true
+  head-manifest:
+    description: manifest.json of the pull request.
+    required: true
+  history:
+    description: Cost history JSON from `snowgate history`. Without it (and without history-from-snowflake) changes are flagged but not priced.
+    required: false
+    default: ""
+  history-from-snowflake:
+    description: Build the cost history from ACCOUNT_USAGE (needs SNOWFLAKE_* env vars), cached for a day. Ignored when history is set.
+    required: false
+    default: "false"
+  history-days:
+    description: Days of history to read when history-from-snowflake is true.
+    required: false
+    default: "30"
+  snowflake-explain:
+    description: Run EXPLAIN on Snowflake to size changed queries (needs SNOWFLAKE_* env vars).
+    required: false
+    default: "false"
+  ci-run-results:
+    description: run_results.json of this pull request's own dbt build (e.g. `dbt build --select state:modified+ --defer --favor-state`). Changed models are then priced from their measured execution time, read from the Snowflake query history when snowflake-explain is true, else from dbt's timing.
+    required: false
+    default: ""
+  credit-price:
+    description: USD per Snowflake credit.
+    required: false
+    default: "3.00"
+  warehouse-sizes:
+    description: One NAME=SIZE per line for warehouses named in model configs, e.g. TRANSFORM_WH=MEDIUM.
+    required: false
+    default: ""
+  fail-above:
+    description: Fail the check when the estimated increase exceeds this many USD per month.
+    required: false
+    default: ""
+  fail-on:
+    description: Fail the check on findings of these severities (comma separated, e.g. high).
+    required: false
+    default: ""
+  gate-on:
+    description: What fail-above compares, "point" (the estimate) or "high" (the top of its range).
+    required: false
+    default: "point"
+  fail-on-unsized:
+    description: Fail the check when any change could not be sized or its forecast is only a lower bound. Otherwise the comment says how many of each.
+    required: false
+    default: "false"
+  comment:
+    description: Post or update the pull request comment.
+    required: false
+    default: "true"
+  github-token:
+    description: Token used to comment. Needs pull-requests write permission.
+    required: false
+    default: ${{ github.token }}
+  python-version:
+    description: Python used to run snowgate.
+    required: false
+    default: "3.12"
+
+outputs:
+  report:
+    description: Path of the Markdown report.
+    value: ${{ steps.check.outputs.report }}
+  failed:
+    description: "true when the gate failed."
+    value: ${{ steps.check.outputs.failed }}
+  forecast:
+    description: Path of the JSON forecast. Keep it (e.g. upload-artifact) for `snowgate verify` after the merge.
+    value: ${{ steps.check.outputs.forecast }}
+  history-cached:
+    description: "true when history-from-snowflake used a history cached earlier today."
+    value: ${{ steps.hist-restore.outputs.cache-hit == 'true' }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install snowgate
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        WANT_SNOWFLAKE: ${{ inputs.snowflake-explain == 'true' || (inputs.history == '' && inputs.history-from-snowflake == 'true') }}
+      run: |
+        if [ "$WANT_SNOWFLAKE" = "true" ]; then
+          python -m pip install --quiet "${ACTION_PATH}[snowflake]"
+        else
+          python -m pip install --quiet "${ACTION_PATH}"
+        fi
+
+    # Cost history changes slowly: build it at most once a day per window and cache it.
+    - name: History cache key
+      id: hist
+      if: inputs.history == '' && inputs.history-from-snowflake == 'true'
+      shell: bash
+      env:
+        DAYS: ${{ inputs.history-days }}
+      run: |
+        case "$DAYS" in ''|*[!0-9]*) echo "::error title=snowgate::history-days must be a whole number"; exit 2;; esac
+        echo "path=${RUNNER_TEMP}/snowgate-history.json" >> "$GITHUB_OUTPUT"
+        echo "key=snowgate-history-${DAYS}d-$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+    - id: hist-restore
+      if: steps.hist.outputs.key != ''
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ steps.hist.outputs.path }}
+        key: ${{ steps.hist.outputs.key }}
+
+    - name: Build cost history from Snowflake
+      if: steps.hist.outputs.key != '' && steps.hist-restore.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        DAYS: ${{ inputs.history-days }}
+        OUT: ${{ steps.hist.outputs.path }}
+      run: snowgate history --snowflake --days "$DAYS" --output "$OUT"
+
+    - if: steps.hist.outputs.key != '' && steps.hist-restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ steps.hist.outputs.path }}
+        key: ${{ steps.hist.outputs.key }}
+
+    - name: Run snowgate
+      id: check
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        IN_BASE: ${{ inputs.base-manifest }}
+        IN_HEAD: ${{ inputs.head-manifest }}
+        IN_HISTORY: ${{ inputs.history != '' && inputs.history || steps.hist.outputs.path }}
+        IN_EXPLAIN: ${{ inputs.snowflake-explain }}
+        IN_CI: ${{ inputs.ci-run-results }}
+        IN_PRICE: ${{ inputs.credit-price }}
+        IN_SIZES: ${{ inputs.warehouse-sizes }}
+        IN_FAIL_ABOVE: ${{ inputs.fail-above }}
+        IN_FAIL_ON: ${{ inputs.fail-on }}
+        IN_GATE_ON: ${{ inputs.gate-on }}
+        IN_FAIL_UNSIZED: ${{ inputs.fail-on-unsized }}
+        IN_COMMENT: ${{ inputs.comment }}
+      run: |
+        # Inputs arrive through env vars, never interpolated into the script.
+        args=(check --base "$IN_BASE" --head "$IN_HEAD" --credit-price "$IN_PRICE")
+        [ -n "$IN_HISTORY" ] && args+=(--history "$IN_HISTORY")
+        [ "$IN_EXPLAIN" = "true" ] && args+=(--snowflake)
+        [ -n "$IN_CI" ] && args+=(--ci-run-results "$IN_CI")
+        [ -n "$IN_FAIL_ABOVE" ] && args+=(--fail-above "$IN_FAIL_ABOVE")
+        [ -n "$IN_FAIL_ON" ] && args+=(--fail-on "$IN_FAIL_ON")
+        [ -n "$IN_GATE_ON" ] && args+=(--gate-on "$IN_GATE_ON")
+        [ "$IN_FAIL_UNSIZED" = "true" ] && args+=(--fail-on-unsized)
+        [ "$IN_COMMENT" = "true" ] && args+=(--github-comment)
+        while IFS= read -r line; do
+          line="$(echo "$line" | xargs)"
+          [ -n "$line" ] && args+=(--warehouse-size "$line")
+        done <<< "$IN_SIZES"
+        report="${RUNNER_TEMP}/snowgate-report.md"
+        forecast="${RUNNER_TEMP}/snowgate-forecast.json"
+        args+=(--output "$report" --json-output "$forecast")
+
+        set +e
+        snowgate "${args[@]}"
+        code=$?
+        set -e
+        echo "report=$report" >> "$GITHUB_OUTPUT"
+        echo "forecast=$forecast" >> "$GITHUB_OUTPUT"
+        [ -f "$report" ] && cat "$report" >> "$GITHUB_STEP_SUMMARY"
+        if [ "$code" = "1" ]; then
+          echo "failed=true" >> "$GITHUB_OUTPUT"
+          echo "::error title=snowgate::Estimated Snowflake cost change failed the gate. See the PR comment."
+        else
+          echo "failed=false" >> "$GITHUB_OUTPUT"
+        fi
+        exit "$code"

@@ -1,0 +1,21 @@
+name: Bug or false alarm
+description: snowgate crashed, misread a model, or a rule fired on a healthy change.
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command, what you expected, and what you got (exit code included).
+    validations:
+      required: true
+  - type: textarea
+    id: sql
+    attributes:
+      label: Model SQL or config (trimmed)
+      description: The smallest part that shows it. For a false alarm, the rule ID.
+      render: sql
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: "`snowgate --version`, dbt version, adapter"

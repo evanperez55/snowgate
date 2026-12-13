@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>snowgate</title>
+<meta name="description" content="snowgate prices every dbt pull request in Snowflake credits before it merges, and can block the expensive ones. Open source CLI and GitHub Action.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for data engineers: exact, calm, one loud number
+   IDEA the pull request itself: the page shows the comment snowgate leaves, at full size
+   PICTURE a PR frame holding the real snowgate comment (demo output), red where cost rises
+   COLOUR white ground, glacier blue #0a4f6e field, ice #d6eef8 support, signal red #d7002a for cost
+   TYPE Archivo wide 800 display + Archivo text, JetBrains Mono for code
+   LAYOUT title across the top of a glacier band, the PR comment beneath it full width; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07141b);--ink:light-dark(#0d1b24,#e6f0f4);--soft:light-dark(#4a5d68,#9fb4bf);--glacier:light-dark(#0a4f6e,#0c3a50);--ice:light-dark(#d6eef8,#123446);--red:light-dark(#d7002a,#ff5c6c);--save:light-dark(#0a6e8c,#5cc8e8);--card:light-dark(#ffffff,#0c1d26);--rule:light-dark(#d3dde2,#22404f);--code:light-dark(#f3f7f9,#0a1a22)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+nav{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between;padding:14px max(5vw,16px);background:var(--glacier);color:#fff}
+nav .brand{font-weight:800;font-stretch:112%;font-size:20px;text-decoration:none;display:flex;gap:10px;align-items:center}
+nav .links{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:15px}
+nav .links a{text-decoration:none;opacity:.9;padding:10px 0}
+nav .links a:hover{opacity:1;text-decoration:underline}
+.hero{background:var(--glacier);color:#fff;padding-top:clamp(20px,3vw,40px);padding-bottom:0}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;font-weight:800;font-stretch:112%;margin:0;max-width:26ch;text-wrap:balance}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.1;letter-spacing:-.02em;font-weight:800;font-stretch:112%;margin:0 0 12px;text-wrap:balance}
+h3{font-size:19px;margin:0 0 6px;font-weight:700}
+.lede{font-size:18px;max-width:60ch;margin:14px 0 22px;color:#e1f1f8}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:clamp(24px,3vw,36px)}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:10px 18px;border-radius:6px;font-weight:700;text-decoration:none;border:2px solid #fff;font-size:16px;cursor:pointer;font-family:inherit}
+.btn.solid{background:#fff;color:#0a4f6e}
+.btn.ghost{background:transparent;color:#fff}
+.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7fd3f0;outline-offset:2px}
+.pr{background:var(--card);color:var(--ink);border-radius:10px 10px 0 0;border:1px solid var(--rule);border-bottom:0;box-shadow:0 -1px 0 rgba(255,255,255,.08)}
+.prhead{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;padding:14px 18px;border-bottom:1px solid var(--rule);font-size:15px}
+.prhead b{font-size:17px}
+.prhead .meta{color:var(--soft)}
+.chk{margin-left:auto;display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;color:var(--red);white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--red)}
+.comment{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:18px}
+.avatar{width:44px;height:44px;border-radius:50%;background:var(--glacier);display:grid;place-items:center}
+.cbody{border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.cmeta{background:var(--code);padding:8px 14px;font-size:14px;color:var(--soft);border-bottom:1px solid var(--rule)}
+.cin{padding:16px 18px 6px}
+.big{font-size:clamp(26px,4vw,40px);font-weight:800;font-stretch:112%;letter-spacing:-.02em;line-height:1.1;margin:0 0 6px}
+.big .up{color:var(--red);white-space:nowrap}
+.range{color:var(--soft);font-size:15px;margin:0 0 12px}
+.gate{display:inline-flex;gap:8px;align-items:center;font-weight:700;color:var(--red);background:color-mix(in srgb,var(--red) 10%,transparent);padding:6px 10px;border-radius:5px;margin:0 0 14px;font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--soft);font-size:14px;border-bottom:1px solid var(--rule);padding:8px 10px 8px 0}
+td{border-bottom:1px solid var(--rule);padding:9px 10px 9px 0;vertical-align:top}
+td.num{text-align:right;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
+td.num.up{color:var(--red)}
+td.num.down{color:var(--save)}
+td code,p code,li code{font:14px/1.4 "JetBrains Mono",ui-monospace,monospace;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.finds{list-style:none;padding:0;margin:14px 0 10px;display:grid;gap:8px}
+.finds li{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;align-items:baseline;font-size:15px}
+.sev{width:11px;height:11px;border-radius:50%;display:inline-block}
+.sev.h{background:var(--red)}
+.sev.m{background:#e88a00}
+.rid{font:600 13px "JetBrains Mono",monospace;color:var(--soft)}
+.note{font-size:13px;color:var(--soft);margin:8px 0 14px}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin-top:28px;position:relative}
+.steps::before{content:"";position:absolute;left:22px;right:22px;top:21px;height:6px;background:var(--ice);border-radius:3px}
+.step{position:relative;padding-right:22px}
+.stn{width:48px;height:48px;border-radius:50%;background:var(--glacier);color:#fff;display:grid;place-items:center;font-weight:800;font-stretch:112%;font-size:20px;border:5px solid var(--bg);position:relative}
+.step h3{margin-top:14px}
+.step p{margin:0;color:var(--soft);font-size:15px}
+.icefield{background:var(--ice)}
+.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px;margin-top:18px}
+.rule{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:14px 0;border-top:1px solid color-mix(in srgb,var(--glacier) 25%,transparent)}
+.rule .rid{font-size:15px;color:light-dark(#0a4f6e,#8fd3ee);padding-top:2px}
+.rule p{margin:2px 0 0;font-size:15px;color:var(--soft)}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:start}
+.leaks{display:grid;gap:12px;margin-top:6px}
+.leak{border:1px solid var(--rule);border-radius:8px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:baseline;background:var(--card)}
+.leak b{font-size:17px}
+.leak .amt{font-weight:800;font-size:22px;font-stretch:112%;white-space:nowrap;font-variant-numeric:tabular-nums}
+.leak span{grid-column:1/-1;color:var(--soft);font-size:15px}
+pre{background:var(--code);border:1px solid var(--rule);border-radius:8px;padding:16px;font:14px/1.5 "JetBrains Mono",ui-monospace,monospace;margin:0;overflow-x:auto}
+.codehead{display:flex;justify-content:space-between;align-items:center;margin:0 0 8px;gap:12px;flex-wrap:wrap}
+.copy{min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--rule);background:var(--card);color:var(--ink);font:600 15px Archivo,sans-serif;cursor:pointer}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px}
+.plan{border:1px solid var(--rule);border-radius:10px;padding:20px;background:var(--card);display:flex;flex-direction:column;gap:8px}
+.plan.feat{border:2px solid var(--glacier)}
+.price{font-size:34px;font-weight:800;font-stretch:112%;line-height:1}
+.price small{font-size:15px;font-weight:500;color:var(--soft)}
+.plan ul{margin:6px 0 0;padding-left:18px;font-size:15px}
+.plan li{margin:4px 0}
+.tag{font-size:13px;color:var(--soft)}
+.wl{background:var(--glacier);color:#fff}
+.wl form{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) auto;gap:12px;align-items:end;margin-top:18px;max-width:900px}
+.wl label{display:grid;gap:6px;font-size:15px;font-weight:600}
+.wl input,.wl select{font:16px Archivo,sans-serif;min-height:46px;padding:8px 12px;border-radius:6px;border:2px solid #9fd2e6;background:#fff;color:#0d1b24;width:100%}
+#wlmsg{margin:14px 0 0;min-height:1.5em;font-size:15px}
+.faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 40px}
+.faq details{border-top:1px solid var(--rule);padding:12px 0}
+.faq summary{font-weight:700;cursor:pointer;min-height:32px}
+.faq p{color:var(--soft);font-size:15px;margin:8px 0 0}
+footer{border-top:1px solid var(--rule);font-size:14px;color:var(--soft);display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+@media(max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 0}.steps::before{display:none}.two{grid-template-columns:minmax(0,1fr)}.plans{grid-template-columns:minmax(0,1fr)}.faq{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.rules{grid-template-columns:minmax(0,1fr)}.wl form{grid-template-columns:minmax(0,1fr)}.comment{grid-template-columns:minmax(0,1fr)}.avatar{display:none}.chk{margin-left:0}.steps{grid-template-columns:minmax(0,1fr)}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--soft);text-align:left}}
+@media(prefers-reduced-motion:no-preference){.big .up{animation:tick 1.2s ease-out}@keyframes tick{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body>
+<nav aria-label="Main">
+  <a class="brand" href="#top"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><g stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M13 2v22M3.5 7.5l19 11M3.5 18.5l19-11"/><path d="M10 4.5l3 2.5 3-2.5M10 21.5l3-2.5 3 2.5"/></g></svg>snowgate</a>
+  <div class="links"><a href="#how">How it works</a><a href="#rules">Rules</a><a href="#audit">Audit</a><a href="#install">Install</a><a href="#pricing">Pricing</a><a href="https://github.com/evanperez55/snowgate">GitHub</a></div>
+</nav>
+
+<header class="hero band" id="top">
+  <div class="wrap">
+    <h1>See what a dbt pull request will cost on Snowflake before it merges</h1>
+    <p class="lede">snowgate compares the pull request with production, prices the difference from your own query history, and comments on the PR. Set a limit and it blocks the merge.</p>
+    <div class="ctas">
+      <a class="btn solid" href="#install">Add the GitHub Action</a>
+      <a class="btn ghost" href="#waitlist">Join the Cloud waitlist</a>
+    </div>
+    <div class="pr" role="img" aria-label="A pull request with a snowgate comment estimating plus 6,734 dollars a month">
+      <div class="prhead"><b>Simplify fct_orders: rebuild as a table</b><span class="meta">#418 · analytics-dbt</span><span class="chk"><span class="dot"></span>snowgate: failed</span></div>
+      <div class="comment">
+        <div class="avatar"><svg width="24" height="24" viewBox="0 0 26 26" aria-hidden="true"><g stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M13 2v22M3.5 7.5l19 11M3.5 18.5l19-11"/></g></svg></div>
+        <div class="cbody">
+          <div class="cmeta"><b>snowgate</b> bot commented</div>
+          <div class="cin">
+            <p class="big">snowgate: <span class="up">+$6,734/month</span></p>
+            <p class="range">Range +$815 to +$39,715. Above the $500/month limit.</p>
+            <p class="gate"><span class="dot"></span>Gate failed</p>
+            <div class="scroll">
+              <table class="stack">
+                <thead><tr><th>Model</th><th>Change</th><th style="text-align:right">Per month</th><th>Why</th></tr></thead>
+                <tbody id="rows"></tbody>
+              </table>
+            </div>
+            <ul class="finds" id="finds"></ul>
+            <p class="note">Real snowgate output on the demo project in the repository. The cost history behind it is synthetic.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="band" id="how">
+  <div class="wrap">
+    <h2>A price from what you already pay</h2>
+    <p style="max-width:62ch;margin:0;color:var(--soft)">No pricing model to tune. snowgate starts from what each model measurably costs today and scales it by what the pull request changes.</p>
+    <div class="steps">
+      <div class="step"><div class="stn">1</div><h3>Measure</h3><p>Per-model cost over the last 30 days from <code>QUERY_ATTRIBUTION_HISTORY</code>, matched by the <code>node_id</code> dbt puts on every query.</p></div>
+      <div class="step"><div class="stn">2</div><h3>Diff</h3><p>Compare the production and PR manifests: SQL, materialization, warehouse, clustering, incremental settings, tags.</p></div>
+      <div class="step"><div class="stn">3</div><h3>Explain</h3><p>Snowflake <code>EXPLAIN</code> reports the bytes the new query would scan. It compiles the query without running it or waking a warehouse.</p></div>
+      <div class="step"><div class="stn">4</div><h3>Build</h3><p>Pass the pull request's own <code>run_results.json</code>. Models are priced from the time Snowflake measured, the forecast that held up when tested. Slowdowns downstream are caught too.</p></div>
+      <div class="step"><div class="stn">5</div><h3>Price</h3><p>A range with its reason in plain words. Anything it cannot size is listed as not sized, never guessed.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band icefield" id="rules">
+  <div class="wrap">
+    <h2>Ten mistakes it catches with no Snowflake access</h2>
+    <div class="rules" id="rulelist"></div>
+  </div>
+</section>
+
+<section class="band" id="audit">
+  <div class="wrap two">
+    <div>
+      <h2>Find the leaks already in your project</h2>
+      <p style="color:var(--soft);margin:0 0 14px">Run <code>snowgate audit</code> once against your manifest. You get your most expensive models, the risky patterns already merged, and two leaks that are easy to miss.</p>
+      <p style="color:var(--soft);margin:0">Ghost models are the quiet one: a deleted model whose old job still runs every hour.</p>
+    </div>
+    <div class="leaks">
+      <div class="leak"><b>Ghost models</b><span class="amt">$86/mo</span><span>Still running in Snowflake, no longer in the project.</span></div>
+      <div class="leak"><b>Tables rebuilt 4+ times a day</b><span class="amt">$432/mo</span><span>Incremental candidates, ranked by cost.</span></div>
+      <div class="leak"><b>Most expensive models</b><span class="amt">$504/mo</span><span>Measured per model, with runs a day and credits a run.</span></div>
+      <p class="note" style="margin:0">Figures from the demo project's audit, on synthetic history.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band icefield" id="install">
+  <div class="wrap two">
+    <div>
+      <h2>Two files and a read-only role</h2>
+      <p style="color:var(--soft);margin:0 0 12px">Add the workflow, give snowgate a role that can read <code>ACCOUNT_USAGE</code> and run <code>EXPLAIN</code>. It never reads table contents and never writes.</p>
+      <p style="color:var(--soft);margin:0 0 12px">Run <code>snowgate doctor</code> once. It checks the role, the history and <code>EXPLAIN</code>, and prints the grant for anything missing.</p>
+      <p style="color:var(--soft);margin:0 0 12px">No credentials? Export the history query from Snowsight as CSV. snowgate then prices removals and warehouse changes and flags everything else.</p>
+      <p style="color:var(--soft);margin:0">Exit code 1 means the gate failed, 3 means snowgate itself broke, so a crash never looks like an expensive PR.</p>
+    </div>
+    <div>
+      <div class="codehead"><b>.github/workflows/snowgate.yml (the snowgate step)</b><button class="copy" id="copybtn" type="button">Copy</button></div>
+<pre id="yaml">- uses: evanperez55/snowgate@v0
+  with:
+    base-manifest: base/target/manifest.json
+    head-manifest: head/target/manifest.json
+    history: snowgate-history.json
+    snowflake-explain: "true"
+    warehouse-sizes: |
+      TRANSFORM_WH=MEDIUM
+    fail-above: "500"   # USD per month
+    fail-on: high</pre>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="pricing">
+  <div class="wrap">
+    <h2>Free to run in your CI. Cloud when you want it hands-off.</h2>
+    <div class="plans">
+      <div class="plan"><h3>Open source</h3><div class="price">$0</div><p class="tag">Apache-2.0, runs in your CI</p><ul><li>PR cost forecast and comment</li><li>Merge gate on dollars or severity</li><li>All ten rules</li><li><code>snowgate audit</code></li></ul></div>
+      <div class="plan feat"><h3>Team</h3><div class="price">$199<small>/month</small></div><p class="tag">Planned. Join the waitlist.</p><ul><li>Hosted history, no ACCOUNT_USAGE grant in CI</li><li>Forecast vs actual tracked for every merge, no workflow to maintain</li><li>Slack alert when a model's cost jumps</li><li>Weekly digest of the costliest models</li></ul></div>
+      <div class="plan"><h3>Business</h3><div class="price">$599<small>/month</small></div><p class="tag">Planned. Join the waitlist.</p><ul><li>Budgets per team, tag or owner</li><li>Approval flow for over-budget PRs</li><li>SSO and audit log</li><li>Priority support</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="band wl" id="waitlist">
+  <div class="wrap">
+    <h2>Join the Cloud waitlist</h2>
+    <p style="margin:0;max-width:60ch;color:#e1f1f8">Tell us roughly what you spend so the first version is built for teams like yours.</p>
+    <form id="wlform" novalidate>
+      <label for="wl-email">Work email<input id="wl-email" name="email" type="email" autocomplete="email" required placeholder="you@company.com"></label>
+      <label for="wl-spend">Snowflake spend a month<select id="wl-spend" name="spend"><option>Under $5k</option><option>$5k to $25k</option><option>$25k to $100k</option><option>Over $100k</option></select></label>
+      <button class="btn solid" type="submit">Join</button>
+    </form>
+    <p id="wlmsg" role="status"></p>
+  </div>
+</section>
+
+<section class="band" id="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <div class="faq">
+      <details><summary>Does snowgate read my data?</summary><p>No. It reads query metadata from ACCOUNT_USAGE and runs EXPLAIN, which compiles a query without executing it. Table contents are never read.</p></details>
+      <details><summary>How accurate is it?</summary><p>Measured on a real Snowflake account, with every forecast written before the bill could be read: eight pull requests on a 16-model dbt project, in two rounds. Priced from the pull request's own CI build, 16 of 19 forecasts landed inside their range, the typical error was 1.26x, and no expensive change was called cheap. From cost history and <code>EXPLAIN</code> alone, 3 of 11 did in the first round: scanned bytes do not show a new join or a count of distinct values, so those forecasts are now marked &quot;or higher&quot; instead of given a range. In the second round all four marked that way billed at or above the figure shown. That is one account, small warehouses and one night of runs. Every forecast, misses included, is in the repository. It is meant to catch the 10x mistakes, not to settle invoices.</p></details>
+      <details><summary>What does it cost to run?</summary><p>EXPLAIN runs in the cloud services layer. The history query runs once a day on an XSMALL warehouse and is cached. snowgate tags its own queries so you can check.</p></details>
+      <details><summary>Do I need dbt Cloud?</summary><p>No. It needs two manifest.json files, from dbt Core or dbt Cloud, and works with any CI that can run Python. The GitHub Action is the easiest path.</p></details>
+      <details><summary>BigQuery or Databricks?</summary><p>Snowflake only for now. The rules are warehouse-agnostic; pricing is not yet.</p></details>
+      <details><summary>Who builds it?</summary><p>Neurova LLC. The code is open source, so you can read exactly what it queries.</p></details>
+    </div>
+  </div>
+</section>
+
+<footer class="band" style="padding-block:24px">
+  <span>snowgate · Apache-2.0 · Neurova LLC</span>
+  <span><a href="https://github.com/evanperez55/snowgate">github.com/evanperez55/snowgate</a></span>
+</footer>
+
+<script>
+{
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const rows = [
+    ['fct_order_events', 'new model', 4050, 'Scans 300 GB a run, 24 runs a day. No history yet, so rough: within about 5x'],
+    ['fct_orders', 'incremental → table', 1967, 'Full rebuild reads up to 50x the bytes; time grows less. Range $0 to +$15,876'],
+    ['customer_region_matrix', 'new model', 675, 'Scans 50 GB a run'],
+    ['dim_customers', 'MEDIUM → XLARGE warehouse', 108, '4x credits an hour unless it runs 4x faster'],
+    ['legacy_region_report', 'removed', -86, 'Saves its measured cost'],
+    ['agg_daily_revenue', 'SQL changed', 20, 'Scans 9.5 GB instead of 8 GB'],
+  ];
+  const money = v => (v > 0 ? '+' : '-') + '$' + Math.abs(v).toLocaleString('en-US');
+  document.getElementById('rows').innerHTML = rows.map(([m, c, v, why]) =>
+    `<tr><td data-l="Model"><code>${esc(m)}</code></td><td data-l="Change">${esc(c)}</td>` +
+    `<td data-l="Per month" class="num ${v > 0 ? 'up' : 'down'}">${money(v)}</td><td data-l="Why">${esc(why)}</td></tr>`).join('');
+
+  const finds = [
+    ['h', 'SG001', 'fct_orders', 'Incremental to table: rebuilds from scratch every run.'],
+    ['h', 'SG002', 'fct_order_events', 'Incremental model with no is_incremental() filter.'],
+    ['h', 'SG004', 'dim_customers', 'Moved to a warehouse with 4x the credits per hour.'],
+    ['m', 'SG007', 'dim_customers', 'cluster_by added: Automatic Clustering bills in the background.'],
+  ];
+  document.getElementById('finds').innerHTML = finds.map(([s, id, m, t]) =>
+    `<li><span class="sev ${s}" aria-label="${s === 'h' ? 'high' : 'medium'}"></span><span class="rid">${id}</span><span><code>${esc(m)}</code> ${esc(t)}</span></li>`).join('');
+
+  const rules = [
+    ['SG001', 'Materialization changes', 'Incremental to table rebuilds everything, every run. Table to view moves the cost to every reader.'],
+    ['SG002', 'Missing incremental filter', 'An incremental model without is_incremental(), or a refactor that removed it.'],
+    ['SG003', 'Cartesian joins', 'A JOIN that lost its ON is a warning; a deliberate CROSS JOIN or ON TRUE gets a note. FLATTEN and comma joins are left alone.'],
+    ['SG004', 'Bigger warehouse', 'Credits per hour double with each size; the query does not always get that much faster.'],
+    ['SG005', 'full_refresh left on', 'full_refresh: true on an incremental model rebuilds it on every run.'],
+    ['SG006', 'MERGE without predicates', 'Without incremental_predicates, each merge scans the whole target table.'],
+    ['SG007', 'Clustering added', 'Automatic Clustering bills in the background whenever the table changes.'],
+    ['SG008', 'Tags changed', 'Jobs that select by tag may now run the model more often.'],
+    ['SG009', 'Merge key changed', 'Rows already in the table used the old unique_key: plan one full refresh, or duplicates stay.'],
+    ['SG010', 'Dynamic tables', 'Snowflake refreshes them on its own schedule, outside dbt runs: a shorter target_lag or refresh_mode FULL means more work.'],
+  ];
+  document.getElementById('rulelist').innerHTML = rules.map(([id, t, d]) =>
+    `<div class="rule"><span class="rid">${id}</span><div><b>${esc(t)}</b><p>${esc(d)}</p></div></div>`).join('');
+
+  const btn = document.getElementById('copybtn');
+  btn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(document.getElementById('yaml').textContent);
+      btn.textContent = 'Copied';
+    } catch (e) {
+      btn.textContent = 'Select and copy';
+    }
+    setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
+  });
+
+  const form = document.getElementById('wlform');
+  const msg = document.getElementById('wlmsg');
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const email = document.getElementById('wl-email').value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      msg.textContent = 'Enter a work email address.';
+      return;
+    }
+    msg.textContent = 'This is a preview: the waitlist is not live yet, so nothing was saved.';
+  });
+}
+</script>
+</body>
+</html>

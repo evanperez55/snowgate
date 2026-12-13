@@ -1,0 +1,94 @@
+# .github/workflows/snowgate-verify.yml in your dbt repository.
+# A week after a pull request merges, compares snowgate's forecast with what Snowflake
+# billed for the changed models, and posts the result on the pull request.
+#
+# Needs the snowgate workflow next to it (examples/workflows/snowgate.yml): that one
+# keeps each forecast as the `snowgate-forecast` artifact, which this one reads. Uses the
+# same secrets and the same read-only role.
+name: snowgate verify
+
+on:
+  schedule:
+    - cron: "0 9 * * *"   # daily: each merged pull request is checked once, 7 days later
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number to verify now (it must be merged)
+        required: false
+
+permissions:
+  contents: read
+  actions: read          # download the forecast artifact
+  pull-requests: write   # post the result
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ secrets.SNOWGATE_USER }}
+      SNOWFLAKE_ROLE: SNOWGATE
+      SNOWFLAKE_WAREHOUSE: SNOWGATE_WH
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      DAYS: "7"                          # days measured before and after the merge
+      FORECAST_WORKFLOW: snowgate.yml    # the workflow that saved the forecast
+      ONE_PR: ${{ inputs.pr }}
+    steps:
+      - name: Write the private key to a temp file
+        env:
+          KEY: ${{ secrets.SNOWGATE_PRIVATE_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/snowgate_key.p8"
+          echo "SNOWFLAKE_PRIVATE_KEY_PATH=$RUNNER_TEMP/snowgate_key.p8" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet "snowgate[snowflake]"
+
+      - name: Compare forecasts with billed cost
+        run: |
+          set -u
+          fields='"\(.number) \(.mergedAt) \(.headRefOid)"'
+          if [ -n "$ONE_PR" ]; then
+            case "$ONE_PR" in *[!0-9]*) echo "::error::pr must be a number"; exit 2;; esac
+            prs=$(gh pr view "$ONE_PR" --json number,mergedAt,headRefOid,state \
+                    --jq "select(.state == \"MERGED\") | $fields")
+          else
+            day=$(date -u -d "$DAYS days ago" +%F)
+            prs=$(gh pr list --state merged --search "merged:$day" --limit 100 \
+                    --json number,mergedAt,headRefOid --jq ".[] | $fields")
+          fi
+          [ -n "$prs" ] || { echo "No merged pull request to verify."; exit 0; }
+
+          status=0
+          while read -r number merged sha; do
+            echo "::group::Pull request #$number (merged $merged)"
+            already=$(gh pr view "$number" --json comments \
+              --jq '[.comments[].body | select(contains("<!-- snowgate:verify -->"))] | length')
+            if [ "$already" != "0" ] && [ -z "$ONE_PR" ]; then
+              echo "Already verified."; echo "::endgroup::"; continue
+            fi
+            # The forecast of the last snowgate run on the commit that was merged.
+            run=$(gh run list --workflow "$FORECAST_WORKFLOW" --commit "$sha" \
+                    --json databaseId,createdAt --jq 'sort_by(.createdAt) | last | .databaseId // empty')
+            dir="$RUNNER_TEMP/forecast-$number"
+            if [ -z "$run" ] || ! gh run download "$run" -n snowgate-forecast -D "$dir"; then
+              echo "No saved forecast: snowgate did not run on this pull request, or the artifact expired."
+              echo "::endgroup::"; continue
+            fi
+            report="$RUNNER_TEMP/verify-$number.md"
+            if snowgate verify --forecast "$dir/snowgate-forecast.json" --merged-at "$merged" \
+                 --snowflake --days "$DAYS" --output "$report"; then
+              gh pr comment "$number" --body-file "$report"
+              cat "$report" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::snowgate verify failed for pull request #$number"
+              status=1
+            fi
+            echo "::endgroup::"
+          done <<< "$prs"
+          exit "$status"

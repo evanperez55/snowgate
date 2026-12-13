@@ -1,0 +1,9 @@
+name: snowgate_benchmark2
+version: "1.0.0"
+config-version: 2
+profile: snowgate_benchmark2
+model-paths: ["models"]
+target-path: "target"
+models:
+  snowgate_benchmark2:
+    +materialized: view

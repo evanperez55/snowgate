@@ -1,0 +1,9 @@
+version: 2
+sources:
+  - name: raw
+    database: SNOWGATE_VAL
+    schema: RAW
+    tables:
+      - name: orders
+        # SNOWGATE_VAL_SCALE=10 reads the 150M-row copy (scripts/validate.py --scale 10).
+        identifier: "{{ 'ORDERS_X' ~ env_var('SNOWGATE_VAL_SCALE') if env_var('SNOWGATE_VAL_SCALE', '1') != '1' else 'ORDERS' }}"

@@ -1,0 +1,27 @@
+# Reads the same SNOWFLAKE_* variables snowgate uses. Nothing secret lives in this file.
+# Own schemas (BENCH_*), so the benchmark never touches the validation run's tables.
+snowgate_benchmark:
+  target: base
+  outputs:
+    base:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD', '') }}"
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH', '') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE', 'SNOWGATE_VAL') }}"
+      warehouse: SNOWGATE_VAL_XS
+      database: SNOWGATE_VAL
+      schema: "BENCH_BASE{{ '_X' ~ env_var('SNOWGATE_VAL_SCALE') if env_var('SNOWGATE_VAL_SCALE', '1') != '1' else '' }}"
+      threads: 2
+    pr:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD', '') }}"
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH', '') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE', 'SNOWGATE_VAL') }}"
+      warehouse: SNOWGATE_VAL_XS
+      database: SNOWGATE_VAL
+      schema: "BENCH_PR{{ '_X' ~ env_var('SNOWGATE_VAL_SCALE') if env_var('SNOWGATE_VAL_SCALE', '1') != '1' else '' }}"
+      threads: 2

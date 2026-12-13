@@ -1,0 +1,76 @@
+[project]
+name = "snowgate"
+version = "0.1.0"
+description = "Catch expensive dbt changes before they merge: a Snowflake cost forecast on every pull request."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+keywords = ["dbt", "snowflake", "cost", "finops", "pull-request", "github-action", "ci"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Database",
+    "Topic :: Software Development :: Quality Assurance",
+]
+# 30.32 is the first sqlglot that parses a bare JOIN as CROSS; older versions make it
+# indistinguishable from a comma join (CI tests this minimum).
+dependencies = [
+    "sqlglot>=30.32",
+]
+
+[project.urls]
+Homepage = "https://github.com/evanperez55/snowgate"
+Documentation = "https://github.com/evanperez55/snowgate#readme"
+Issues = "https://github.com/evanperez55/snowgate/issues"
+
+[project.optional-dependencies]
+snowflake = ["snowflake-connector-python>=3.10"]
+
+[project.scripts]
+snowgate = "snowgate.cli:main"
+
+[dependency-groups]
+demo = [
+    "dbt-core>=1.12.8",
+    "dbt-duckdb>=1.11.1",
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+validate = [
+    "dbt-snowflake>=1.12.6",
+    "snowflake-connector-python>=3.10",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/snowgate"]
+
+# The sdist ships the package only: no internal notes, launch drafts, validation state,
+# site or tests (they read docs/ and examples/). .github/workflows/release.yml fails if
+# anything else gets in.
+[tool.hatch.build.targets.sdist]
+include = ["/src/snowgate", "/README.md", "/LICENSE", "/pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

@@ -1,0 +1,143 @@
+name: snowflake-e2e
+
+# Runs the Action as examples/workflows/snowgate.yml does, against a real Snowflake
+# account (the validation trial, examples/validation): cached history built by the
+# Action from ACCOUNT_USAGE, both sides of the
+# validation PR compiled by dbt, EXPLAIN live, no PR comment.
+# Needs repository secrets SNOWFLAKE_ACCOUNT and SNOWFLAKE_PRIVATE_KEY (key-only service
+# user SNOWGATE_SVC). Skipped where secrets are unavailable (pull requests from forks).
+# Snowflake cost per run: dbt metadata queries and one ACCOUNT_USAGE query on an XSMALL
+# warehouse; EXPLAIN uses no warehouse.
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "action.yml"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "examples/validation/**"
+      - ".github/workflows/snowflake-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snowflake-e2e
+  cancel-in-progress: true
+
+jobs:
+  # Secrets cannot be read in a job-level `if`, so a tiny job says whether they exist.
+  # Without them (a fork, a copy of the repo) e2e is skipped with a notice, not failed.
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+        run: |
+          if [ -n "$ACCOUNT" ] && [ -n "$KEY" ]; then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=no" >> "$GITHUB_OUTPUT"
+            echo "::notice::snowflake-e2e skipped: SNOWFLAKE_ACCOUNT / SNOWFLAKE_PRIVATE_KEY not set"
+          fi
+
+  e2e:
+    needs: secrets
+    if: >-
+      needs.secrets.outputs.ready == 'yes' &&
+      (github.event_name == 'workflow_dispatch' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: SNOWGATE_SVC
+      SNOWFLAKE_ROLE: SNOWGATE_VAL
+      SNOWFLAKE_WAREHOUSE: SNOWGATE_VAL_XS
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write the private key to a temp file
+        env:
+          KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/snowflake_key.p8"
+          echo "SNOWFLAKE_PRIVATE_KEY_PATH=$RUNNER_TEMP/snowflake_key.p8" >> "$GITHUB_ENV"
+
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --group validate
+
+      - name: Compile the base and PR versions of the validation project
+        run: |
+          dbt_compile() {
+            uv run --group validate dbt compile --project-dir "$1" \
+              --profiles-dir examples/validation --target base --target-path "$2"
+          }
+          dbt_compile examples/validation "$RUNNER_TEMP/base-target"
+          head="$RUNNER_TEMP/head"
+          cp -r examples/validation "$head"
+          rm -rf "$head/pr"
+          cp examples/validation/pr/models/*.sql "$head/models/"
+          # Both sides compile against the base schema, so EXPLAIN reads real tables.
+          dbt_compile "$head" "$RUNNER_TEMP/head-target"
+
+      - id: gate
+        uses: ./
+        with:
+          base-manifest: ${{ runner.temp }}/base-target/manifest.json
+          head-manifest: ${{ runner.temp }}/head-target/manifest.json
+          history-from-snowflake: "true"   # as in examples/workflows/snowgate.yml
+          history-days: "7"
+          snowflake-explain: "true"
+          warehouse-sizes: |
+            SNOWGATE_VAL_XS=XSMALL
+            SNOWGATE_VAL_S=SMALL
+          comment: "false"
+
+      - name: The report must show the rules, a live EXPLAIN, and no EXPLAIN errors
+        env:
+          REPORT: ${{ steps.gate.outputs.report }}
+        run: |
+          set -x
+          grep -q "Baselines: measured cost of each model" "$REPORT"
+          cp "$REPORT" "$RUNNER_TEMP/first-report.md"
+          grep -q "SG001" "$REPORT"
+          grep -q "SG004" "$REPORT"
+          grep -Eq "scans [0-9.]+ [KMGT]?B vs [0-9.]+ [KMGT]?B" "$REPORT"
+          if grep -q "EXPLAIN failed" "$REPORT"; then exit 1; fi
+
+      # Second call in the same day: the history must come from the Action's cache.
+      - id: again
+        uses: ./
+        with:
+          base-manifest: ${{ runner.temp }}/base-target/manifest.json
+          head-manifest: ${{ runner.temp }}/head-target/manifest.json
+          history-from-snowflake: "true"
+          history-days: "7"
+          snowflake-explain: "true"
+          warehouse-sizes: |
+            SNOWGATE_VAL_XS=XSMALL
+            SNOWGATE_VAL_S=SMALL
+          comment: "false"
+
+      - name: The second call used the cache and gives the same report
+        env:
+          REPORT: ${{ steps.again.outputs.report }}
+          CACHED: ${{ steps.again.outputs.history-cached }}
+        run: |
+          set -x
+          test "$CACHED" = "true"
+          grep -q "Baselines: measured cost of each model" "$REPORT"
+          diff <(grep -v "generated" "$RUNNER_TEMP/first-report.md") <(grep -v "generated" "$REPORT")
+
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/snowflake_key.p8"

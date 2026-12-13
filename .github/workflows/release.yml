@@ -1,0 +1,65 @@
+name: release
+
+# Publishes to PyPI when a version tag (v0.1.0, v0.2.3, ...) is pushed. The moving `v0`
+# tag for the Action does not match the pattern and never publishes.
+# Uses PyPI Trusted Publishing: no API token is stored anywhere. PyPI side: a publisher
+# for owner evanperez55, repo snowgate, workflow release.yml, environment pypi.
+# Run it by hand (Actions > release > Run workflow) for a dry run: every check and the
+# build, against pyproject's version, without the publish job.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Tag matches pyproject.toml and __version__
+        id: version
+        run: |
+          project=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -1)
+          module=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/snowgate/__init__.py)
+          if [ "$GITHUB_REF_TYPE" = tag ]; then tag="${GITHUB_REF_NAME#v}"; else tag="$project"; fi
+          echo "ref=$GITHUB_REF_NAME ($GITHUB_REF_TYPE) version=$tag pyproject=$project __version__=$module"
+          [ "$tag" = "$project" ] && [ "$tag" = "$module" ]
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
+      - run: uv sync
+      - run: uv run pytest -v
+      - run: uv build
+      - name: Metadata PyPI will accept (README renders)
+        run: uvx twine check --strict dist/*
+      - name: sdist holds only the package, README, LICENSE, pyproject
+        run: |
+          extra=$(tar tzf dist/*.tar.gz | sed 's|^[^/]*/||' | grep -v -E '^$|^src/snowgate/|^(README\.md|LICENSE|pyproject\.toml|PKG-INFO|\.gitignore)$' || true)
+          [ -z "$extra" ] || { echo "unexpected files in sdist:"; echo "$extra"; exit 1; }
+      - name: Installed wheel reports the tagged version
+        run: |
+          uv venv /tmp/smoke
+          uv pip install --python /tmp/smoke dist/*.whl
+          /tmp/smoke/bin/snowgate --version | tee /dev/stderr | grep -qx "snowgate ${{ steps.version.outputs.version }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "window_days": 30,
+  "generated_at": "demo data (synthetic)",
+  "credits_per_tb": {"MEDIUM": 9.0, "XLARGE": 9.5},
+  "models": {
+    "model.shop.fct_orders": {"unique_id": "model.shop.fct_orders", "runs": 720, "runs_per_day": 24.0, "credits_per_run": 0.15, "bytes_per_run": 12000000000, "warehouse": "TRANSFORM_WH", "warehouse_size": "MEDIUM"},
+    "model.shop.dim_customers": {"unique_id": "model.shop.dim_customers", "runs": 30, "runs_per_day": 1.0, "credits_per_run": 0.8, "bytes_per_run": 40000000000, "warehouse": "TRANSFORM_WH", "warehouse_size": "MEDIUM"},
+    "model.shop.agg_daily_revenue": {"unique_id": "model.shop.agg_daily_revenue", "runs": 720, "runs_per_day": 24.0, "credits_per_run": 0.05, "bytes_per_run": 8000000000, "warehouse": "TRANSFORM_WH", "warehouse_size": "MEDIUM"},
+    "model.shop.legacy_region_report": {"unique_id": "model.shop.legacy_region_report", "runs": 720, "runs_per_day": 24.0, "credits_per_run": 0.04, "bytes_per_run": 6000000000, "warehouse": "TRANSFORM_WH", "warehouse_size": "MEDIUM"}
+  }
+}

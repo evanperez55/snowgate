@@ -1,0 +1,40 @@
+# Reads the same SNOWFLAKE_* variables snowgate uses. Nothing secret lives in this file.
+# base = "production", pr = the same project after the PR merged, ci = the PR's CI build.
+# validate.py --warehouse NAME=SIZE sets the two SNOWGATE_BENCH_* variables: the models
+# without a warehouse of their own then run on NAME, in schemas BENCH2_<SIZE>_*.
+snowgate_benchmark2:
+  target: base
+  outputs:
+    base:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD', '') }}"
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH', '') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE', 'SNOWGATE_VAL') }}"
+      warehouse: "{{ env_var('SNOWGATE_BENCH_WAREHOUSE', 'SNOWGATE_VAL_XS') }}"
+      database: SNOWGATE_VAL
+      schema: "BENCH2{{ env_var('SNOWGATE_BENCH_TAG', '') }}_BASE"
+      threads: 4
+    pr:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD', '') }}"
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH', '') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE', 'SNOWGATE_VAL') }}"
+      warehouse: "{{ env_var('SNOWGATE_BENCH_WAREHOUSE', 'SNOWGATE_VAL_XS') }}"
+      database: SNOWGATE_VAL
+      schema: "BENCH2{{ env_var('SNOWGATE_BENCH_TAG', '') }}_PR"
+      threads: 4
+    ci:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD', '') }}"
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH', '') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE', 'SNOWGATE_VAL') }}"
+      warehouse: "{{ env_var('SNOWGATE_BENCH_WAREHOUSE', 'SNOWGATE_VAL_XS') }}"
+      database: SNOWGATE_VAL
+      schema: "BENCH2{{ env_var('SNOWGATE_BENCH_TAG', '') }}_CI"
+      threads: 4

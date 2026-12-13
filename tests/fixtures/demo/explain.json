@@ -1,0 +1,6 @@
+{
+  "model.shop.fct_orders": {"base": 12000000000, "head": 600000000000},
+  "model.shop.agg_daily_revenue": {"base": 8000000000, "head": 9500000000},
+  "model.shop.customer_region_matrix": {"head": 50000000000},
+  "model.shop.fct_order_events": {"head": 300000000000}
+}

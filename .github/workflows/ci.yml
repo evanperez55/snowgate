@@ -1,0 +1,56 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ["3.10", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --python ${{ matrix.python }}
+      - run: uv run ruff check src tests scripts
+      - run: uv run ruff format --check src tests scripts
+      - run: uv run pytest -v
+      - name: pytest on the oldest supported sqlglot
+        if: matrix.python == '3.10'
+        run: uv run --with sqlglot==30.32.0 pytest -q
+
+  # Runs the action exactly as a user would, on the demo manifests, without commenting.
+  action-selftest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - id: gate
+        uses: ./
+        continue-on-error: true
+        with:
+          base-manifest: tests/fixtures/demo/base_manifest.json
+          head-manifest: tests/fixtures/demo/head_manifest.json
+          history: tests/fixtures/demo/history.json
+          ci-run-results: tests/fixtures/demo/ci_builds.json
+          warehouse-sizes: |
+            TRANSFORM_WH=MEDIUM
+            TRANSFORM_XL_WH=XLARGE
+          fail-on: high
+          comment: "false"
+      - name: The demo PR must fail the gate and save a forecast
+        env:
+          FAILED: ${{ steps.gate.outputs.failed }}
+          REPORT: ${{ steps.gate.outputs.report }}
+          FORECAST: ${{ steps.gate.outputs.forecast }}
+        run: |
+          test "$FAILED" = "true"
+          grep -q "SG001" "$REPORT"
+          python -c "import json, sys; d = json.load(open(sys.argv[1])); assert d['estimates']" "$FORECAST"

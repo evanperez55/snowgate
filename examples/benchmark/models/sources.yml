@@ -1,0 +1,15 @@
+version: 2
+sources:
+  - name: raw
+    database: SNOWGATE_VAL
+    schema: RAW
+    tables:
+      - name: orders
+        # SNOWGATE_VAL_SCALE=N reads the N-times copy built by scripts/validate.py.
+        identifier: "{{ 'ORDERS_X' ~ env_var('SNOWGATE_VAL_SCALE') if env_var('SNOWGATE_VAL_SCALE', '1') != '1' else 'ORDERS' }}"
+  - name: tpch
+    # Snowflake's shared sample data: 1.5M customers, the same at every scale.
+    database: SNOWFLAKE_SAMPLE_DATA
+    schema: TPCH_SF10
+    tables:
+      - name: customer
