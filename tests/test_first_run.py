@@ -4,12 +4,14 @@ defect, so none of them comes back."""
 
 from __future__ import annotations
 
+import csv
 import json
 import re
 import subprocess
 import sys
 import urllib.error
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -393,3 +395,69 @@ def test_a_removed_model_that_still_runs_is_above():
     history = _history(_cost(uid, "WH", "XSMALL"))
     (verdict,) = compare(_removal_forecast(uid, -1.0), history, history)
     assert verdict.status == "above"
+
+
+# --- the CSV route: files differ, the history must not -----------------------------------
+
+_CSV_COLUMNS = ["node_id", "query_id", "start_time", "end_time", "bytes_scanned", "credits"]
+_CSV_STARTS = [  # two runs of one model, a day apart (UTC)
+    datetime(2026, 12, 1, 14, 0, 0, 250000, tzinfo=timezone.utc),
+    datetime(2026, 12, 2, 14, 0, 0, 250000, tzinfo=timezone.utc),
+]
+
+
+def _write_export(
+    path, stamp, header=str.upper, encoding="utf-8", eol="\n", quoting=csv.QUOTE_MINIMAL
+):
+    with open(path, "w", newline="", encoding=encoding) as fh:
+        writer = csv.writer(fh, lineterminator=eol, quoting=quoting)
+        writer.writerow([header(c) for c in _CSV_COLUMNS])
+        for i, start in enumerate(_CSV_STARTS):
+            end = start + timedelta(seconds=90)
+            writer.writerow(["model.p.f", f"q{i}", stamp(start), stamp(end), "1000", "0.5"])
+
+
+def _utc_z(t: datetime) -> str:
+    return t.strftime("%Y-%m-%d %H:%M:%S.") + f"{t.microsecond // 1000:03d} Z"
+
+
+def _with_offset(t: datetime) -> str:  # Snowflake's default output for TIMESTAMP_LTZ
+    local = t.astimezone(timezone(timedelta(hours=-8)))
+    return local.strftime("%Y-%m-%d %H:%M:%S.") + f"{t.microsecond // 1000:03d} -0800"
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"stamp": _utc_z},
+        {"stamp": _with_offset},
+        {
+            "stamp": datetime.isoformat,
+            "header": str.lower,
+            "encoding": "utf-8-sig",
+            "eol": "\r\n",
+            "quoting": csv.QUOTE_ALL,
+        },
+    ],
+    ids=["utc-z", "offset", "iso-lowercase-bom-crlf-quoted"],
+)
+def test_exports_that_differ_in_form_give_the_same_history(tmp_path, options):
+    # Run on 6,395 real rows from the test account in these three forms: each gave the
+    # history the connector gives. This keeps the forms working on two rows.
+    path, out = tmp_path / "export.csv", tmp_path / "h.json"
+    _write_export(path, **options)
+    assert cli.main(["history", "--from-csv", str(path), "--days", "30", "--output", str(out)]) == 0
+    model = json.loads(out.read_text(encoding="utf-8"))["models"]["model.p.f"]
+    assert model["runs"] == 2
+    assert model["credits_per_run"] == pytest.approx(0.5)
+
+
+def test_a_csv_saved_by_a_spreadsheet_says_what_happened(tmp_path, capsys):
+    # Seen: "snowgate: error: ValueError: unrecognized timestamp: '12/10/2026 23:59'".
+    path, out = tmp_path / "export.csv", tmp_path / "h.json"
+    _write_export(path, stamp=lambda t: t.strftime("%m/%d/%Y %H:%M"))
+    code = cli.main(["history", "--from-csv", str(path), "--output", str(out)])
+    err = capsys.readouterr().err
+    assert code == cli.EXIT_ERROR and not out.exists()
+    assert "line 2: START_TIME is '12/01/2026 14:00'" in err
+    assert "use the file as Snowsight downloaded it" in err

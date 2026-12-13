@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib.util
 import re
+import shlex
 from pathlib import Path
 
 from snowgate import cli
@@ -168,3 +169,53 @@ def test_paragraphs_after_lists_start_on_their_own():
                     f"{path.name}:{number} needs a blank line above it, or Markdown "
                     f"renders it inside the list item before it: {line[:60]!r}"
                 )
+
+
+def _documented_commands() -> list[tuple[str, str]]:
+    """(file, command line) for every snowgate command line shown to users: inside code
+    fences in the Markdown documents, any line that starts with the command in the
+    example workflows. Prose that mentions a command is not a command line."""
+    files = [
+        ROOT / "README.md",
+        ROOT / "docs" / "snowflake-setup.md",
+        *sorted((ROOT / "examples" / "workflows").glob("*.yml")),
+    ]
+    start = re.compile(
+        r"(?:\$ |if |uv run )?(snowgate (?:check|history|sql|audit|verify|doctor)\b.*)"
+    )
+    found = []
+    for path in files:
+        fenced = False
+        for line in path.read_text(encoding="utf-8").replace("\\\n", " ").splitlines():
+            stripped = line.strip()
+            if stripped.startswith("```"):
+                fenced = not fenced
+            elif (fenced or path.suffix != ".md") and (m := start.match(stripped)):
+                found.append((path.name, m.group(1)))
+    return found
+
+
+def test_every_documented_command_line_is_accepted_by_the_cli():
+    from snowgate.cli import build_parser
+
+    commands = _documented_commands()
+    assert len(commands) >= 14  # the extraction still finds them
+    assert {c.split()[1] for _, c in commands} >= {
+        "check",
+        "history",
+        "sql",
+        "audit",
+        "verify",
+        "doctor",
+    }
+    parser = build_parser()
+    rejected = []
+    for name, command in commands:
+        command = re.split(r"\s+#\s", command)[0]  # trailing comment
+        command = re.split(r"\s*(?:>|\|\||&&|\||;)\s*", command)[0]  # redirect, pipe, chain
+        command = re.sub(r'"?\$\{?DAYS\}?"?', "7", command)  # a number at run time
+        try:
+            parser.parse_args(shlex.split(command)[1:])
+        except SystemExit:
+            rejected.append(f"{name}: {command}")
+    assert rejected == []

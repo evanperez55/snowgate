@@ -584,10 +584,14 @@ def _is_full_build(run: list[dict[str, Any]]) -> bool:
     return "CREATE_TABLE_AS_SELECT" in types and not (types & _INCREMENTAL_TYPES)
 
 
-def rows_from_csv(path: str | Path, require: tuple[str, ...] = ()) -> list[dict[str, Any]]:
+def rows_from_csv(
+    path: str | Path, require: tuple[str, ...] = (), timestamps: tuple[str, ...] = ()
+) -> list[dict[str, Any]]:
     """Rows of a Snowsight CSV export, keys lower-cased. `require` names columns the file
     must have: another file (or an export of another query) would otherwise read as an
-    empty history, and every model would later show as "not sized"."""
+    empty history, and every model would later show as "not sized". `timestamps` names
+    columns that must hold timestamps: a spreadsheet that saves the file rewrites them
+    ("12/10/2026 23:59") and drops the seconds that separate one run from the next."""
     with open(path, newline="", encoding="utf-8-sig") as fh:
         reader = csv.DictReader(fh)
         columns = {(name or "").strip().lower() for name in reader.fieldnames or ()}
@@ -597,7 +601,21 @@ def rows_from_csv(path: str | Path, require: tuple[str, ...] = ()) -> list[dict[
                 f"{path}: no column {', '.join(missing)}. Expected the CSV export, header "
                 "row included, of the query `snowgate sql` prints."
             )
-        return [{(k or "").strip().lower(): v for k, v in row.items()} for row in reader]
+        rows = [{(k or "").strip().lower(): v for k, v in row.items()} for row in reader]
+    for number, row in enumerate(rows, start=2):  # line 1 is the header
+        for column in timestamps:
+            value = row.get(column)
+            if value in (None, ""):
+                continue
+            try:
+                parse_ts(value)
+            except ValueError:
+                raise ValueError(
+                    f"{path}, line {number}: {column.upper()} is {value!r}, not a timestamp "
+                    "like 2026-12-01 14:00:00.000 +0000. A spreadsheet rewrites timestamps "
+                    "when it saves a CSV: use the file as Snowsight downloaded it."
+                ) from None
+    return rows
 
 
 # --- aggregation ---------------------------------------------------------------------
