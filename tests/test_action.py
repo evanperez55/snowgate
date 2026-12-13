@@ -64,3 +64,37 @@ def test_verify_workflow_reads_the_artifact_the_other_one_saves():
     # action.yml names the file the artifact holds.
     assert 'forecast="${RUNNER_TEMP}/snowgate-forecast.json"' in ACTION
     assert "<!-- snowgate:verify -->" in verify  # posts once per pull request
+
+
+# One version of each action everywhere: the Action itself, this repository's workflows
+# and the examples users copy. These majors run on Node 24 and were run together in a
+# real workflow on 2026-12-13 (setup, cache miss then hit, artifact upload then download).
+# setup-uv has no moving tag after v7.
+ACTION_VERSIONS = {
+    "actions/checkout": "v7",
+    "actions/setup-python": "v7",
+    "actions/cache/restore": "v6",
+    "actions/cache/save": "v6",
+    "actions/upload-artifact": "v7",
+    "actions/download-artifact": "v8",
+    "astral-sh/setup-uv": "v7",
+    "pypa/gh-action-pypi-publish": "release/v1",
+    "evanperez55/snowgate": "v0",
+}
+
+
+def test_every_workflow_uses_the_tested_action_versions():
+    files = [
+        ROOT / "action.yml",
+        *sorted((ROOT / ".github" / "workflows").glob("*.yml")),
+        *sorted((ROOT / "examples" / "workflows").glob("*.yml")),
+    ]
+    assert len(files) >= 7
+    wrong = []
+    for path in files:
+        for name, version in re.findall(
+            r"uses: ([\w./-]+)@([\w./-]+)", path.read_text(encoding="utf-8")
+        ):
+            if ACTION_VERSIONS.get(name) != version:
+                wrong.append(f"{path.name}: {name}@{version}")
+    assert wrong == []

@@ -62,7 +62,7 @@ jobs:
       SNOWFLAKE_ROLE: SNOWGATE_VAL
       SNOWFLAKE_WAREHOUSE: SNOWGATE_VAL_XS
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Write the private key to a temp file
         env:
@@ -72,7 +72,7 @@ jobs:
           printf '%s\n' "$KEY" > "$RUNNER_TEMP/snowflake_key.p8"
           echo "SNOWFLAKE_PRIVATE_KEY_PATH=$RUNNER_TEMP/snowflake_key.p8" >> "$GITHUB_ENV"
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
       - run: uv sync --group validate
 
       - name: Compile the base and PR versions of the validation project
