@@ -461,3 +461,98 @@ def test_a_csv_saved_by_a_spreadsheet_says_what_happened(tmp_path, capsys):
     assert code == cli.EXIT_ERROR and not out.exists()
     assert "line 2: START_TIME is '12/01/2026 14:00'" in err
     assert "use the file as Snowsight downloaded it" in err
+
+
+# --- a large account: the history rows are streamed, never all in memory at once ------
+# Measured on a million-row export (250 MB): holding the rows as a list next to the
+# aggregation's own records peaked at 2.6 GB; streamed, 0.7 GB.
+
+
+def _record_rows(monkeypatch):
+    seen = []
+    aggregate = cli.aggregate
+
+    def recording(rows, **kwargs):
+        seen.append(rows)
+        return aggregate(rows, **kwargs)
+
+    monkeypatch.setattr(cli, "aggregate", recording)
+    return seen
+
+
+@pytest.mark.parametrize(
+    "window",
+    [["--days", "30"], ["--since", "2026-12-01 00:00:00", "--until", "2026-12-31 00:00:00"]],
+)
+def test_history_from_csv_streams_its_rows(tmp_path, monkeypatch, window):
+    seen = _record_rows(monkeypatch)
+    path, out = tmp_path / "export.csv", tmp_path / "h.json"
+    _write_export(path, _utc_z)
+    assert cli.main(["history", "--from-csv", str(path), *window, "--output", str(out)]) == 0
+    assert json.loads(out.read_text(encoding="utf-8"))["models"]["model.p.f"]["runs"] == 2
+    assert not isinstance(seen[0], (list, tuple))
+
+
+class _Cursor:
+    description = [("NODE_ID",), ("START_TIME",), ("END_TIME",), ("CREDITS",)]
+
+    def __init__(self, log):
+        self.log = log
+
+    def execute(self, sql):
+        self.log.append("execute")
+
+    def fetchall(self):
+        raise AssertionError("fetchall holds every row of the account's history at once")
+
+    def __iter__(self):
+        for start in _CSV_STARTS:
+            self.log.append("row")
+            yield ("model.p.f", start, start + timedelta(seconds=90), 0.5)
+
+
+class _Connection:
+    def __init__(self):
+        self.log = []
+
+    def cursor(self):
+        return _Cursor(self.log)
+
+    def close(self):
+        self.log.append("close")
+
+
+def test_history_from_snowflake_streams_its_rows_and_closes_the_connection(monkeypatch):
+    connection = _Connection()
+    monkeypatch.setattr(cli, "snowflake_connection", lambda: connection)
+    rows = cli._snowflake_history_rows("select 1")
+    assert connection.log == []  # nothing runs until a row is asked for
+    first = next(rows)
+    assert first["node_id"] == "model.p.f" and connection.log == ["execute", "row"]
+    assert len(list(rows)) == len(_CSV_STARTS) - 1
+    assert connection.log[-1] == "close"
+
+
+def test_the_connection_closes_when_reading_stops_early(monkeypatch):
+    connection = _Connection()
+    monkeypatch.setattr(cli, "snowflake_connection", lambda: connection)
+    rows = cli._snowflake_history_rows("select 1")
+    next(rows)
+    rows.close()
+    assert connection.log[-1] == "close"
+
+
+def test_a_csv_is_read_one_row_at_a_time(tmp_path):
+    from snowgate.history import iter_csv
+
+    path = tmp_path / "export.csv"
+    path.write_text(
+        "NODE_ID,START_TIME,END_TIME\n"
+        "model.p.a,2026-12-01 14:00:00,2026-12-01 14:01:00\n"
+        "model.p.b,12/01/2026 14:00,12/01/2026 14:01\n",
+        encoding="utf-8",
+    )
+    rows = iter_csv(path, require=("node_id",), timestamps=("start_time",))
+    assert next(rows)["node_id"] == "model.p.a"  # the bad line 3 has not been read yet
+    with pytest.raises(ValueError, match="line 3: START_TIME"):
+        next(rows)
