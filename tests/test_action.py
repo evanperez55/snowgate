@@ -10,6 +10,7 @@ ACTION = (ROOT / "action.yml").read_text(encoding="utf-8")
 WORKFLOWS = [
     ROOT / "examples" / "workflows" / "snowgate.yml",
     ROOT / ".github" / "workflows" / "ci.yml",
+    ROOT / "examples" / "workflows" / "snowgate-no-credentials.yml",
 ]
 
 

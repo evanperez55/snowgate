@@ -584,9 +584,20 @@ def _is_full_build(run: list[dict[str, Any]]) -> bool:
     return "CREATE_TABLE_AS_SELECT" in types and not (types & _INCREMENTAL_TYPES)
 
 
-def rows_from_csv(path: str | Path) -> list[dict[str, Any]]:
+def rows_from_csv(path: str | Path, require: tuple[str, ...] = ()) -> list[dict[str, Any]]:
+    """Rows of a Snowsight CSV export, keys lower-cased. `require` names columns the file
+    must have: another file (or an export of another query) would otherwise read as an
+    empty history, and every model would later show as "not sized"."""
     with open(path, newline="", encoding="utf-8-sig") as fh:
-        return [{k.strip().lower(): v for k, v in row.items()} for row in csv.DictReader(fh)]
+        reader = csv.DictReader(fh)
+        columns = {(name or "").strip().lower() for name in reader.fieldnames or ()}
+        missing = [c.upper() for c in require if c not in columns]
+        if missing:
+            raise ValueError(
+                f"{path}: no column {', '.join(missing)}. Expected the CSV export, header "
+                "row included, of the query `snowgate sql` prints."
+            )
+        return [{(k or "").strip().lower(): v for k, v in row.items()} for row in reader]
 
 
 # --- aggregation ---------------------------------------------------------------------

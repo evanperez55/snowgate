@@ -179,5 +179,7 @@ def test_a_missing_connector_says_how_to_install_it(monkeypatch):
     monkeypatch.delenv("SNOWFLAKE_PRIVATE_KEY_PATH", raising=False)
     monkeypatch.setitem(sys.modules, "snowflake", None)
     monkeypatch.setitem(sys.modules, "snowflake.connector", None)
-    with pytest.raises(SystemExit, match=r"pip install 'snowgate\[snowflake\]'"):
+    # A RuntimeError, like every other connection failure: exit 3 from a command, a
+    # failed Connection check in doctor. (It was SystemExit with a message: exit 1.)
+    with pytest.raises(RuntimeError, match=r"pip install 'snowgate\[snowflake\]'"):
         cli.snowflake_connection()
