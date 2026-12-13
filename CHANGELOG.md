@@ -102,6 +102,8 @@ Action.
     never matched it and every removal read as a miss. "Stopped" needs evidence:
     the time after the merge must hold at least two of the model's usual runs, with
     other models measured there; before that the verdict is `no data`.
+  - A history CSV whose timestamps a spreadsheet rewrote is refused with the file,
+    line and column, and what to do (use the file as Snowsight downloaded it).
   - `python -m snowgate` works.
 - `examples/workflows/snowgate-no-credentials.yml`: the rules and prices from a
   committed history file, with no Snowflake credentials in CI.

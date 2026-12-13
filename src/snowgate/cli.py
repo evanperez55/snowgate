@@ -258,7 +258,11 @@ def cmd_history(args: argparse.Namespace) -> int:
     generated = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     since, until, days = _window(args)
     if args.from_csv:
-        rows = rows_from_csv(args.from_csv, require=("node_id", "start_time", "end_time"))
+        rows = rows_from_csv(
+            args.from_csv,
+            require=("node_id", "start_time", "end_time"),
+            timestamps=("start_time", "end_time"),
+        )
         if since is not None:
             rows = [r for r in rows if since <= parse_ts(r["start_time"]) < until]
     else:
