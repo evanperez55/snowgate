@@ -16,7 +16,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from .history import History
+from .history import History, ModelCost
 from .report import _money, _range
 
 Status = Literal["inside", "above", "below", "not sized", "no data"]
@@ -42,6 +42,26 @@ class Verdict:
         return self.after_month - self.before_month
 
 
+# A removed model has "stopped" only when the time after the merge would have held at
+# least this many of its usual runs.
+MIN_EXPECTED_RUNS = 2.0
+
+
+def _stopped(uid: str, before_cost: ModelCost | None, after: History) -> bool:
+    """Is "no runs after the merge" evidence that a removed model stopped running?
+
+    Not when the window is too short for its usual schedule, not when Snowflake has
+    measured nothing at all after the merge yet (its cost views lag by hours), and not
+    when the model has runs there that are not attributed yet. An hour after a merge
+    every model has no runs: that says nothing about the one that was removed.
+    """
+    if uid in after.models or uid in after.pending or not after.models:
+        return False
+    if before_cost is None:
+        return False
+    return before_cost.runs_per_day * after.window_days >= MIN_EXPECTED_RUNS
+
+
 def compare(forecast: dict[str, Any], before: History, after: History) -> list[Verdict]:
     verdicts: list[Verdict] = []
     for e in forecast.get("estimates", []):
@@ -49,9 +69,11 @@ def compare(forecast: dict[str, Any], before: History, after: History) -> list[V
         kind = e.get("kind")
         b, a = before.models.get(uid), after.models.get(uid)
         # A model with no runs in a window costs nothing there only if the PR added it
-        # (nothing before) or removed it (nothing after); otherwise the data is missing.
+        # (nothing before) or removed it (nothing after, and the window is long enough to
+        # show that); otherwise the data is missing.
         before_month = b.monthly_credits() if b else (0.0 if kind == "added" else None)
-        after_month = a.monthly_credits() if a else (0.0 if kind == "removed" else None)
+        stopped = kind == "removed" and _stopped(uid, b, after)
+        after_month = a.monthly_credits() if a else (0.0 if stopped else None)
         credits = e.get("credits_month")
         fc = (
             (float(credits["point"]), float(credits["low"]), float(credits["high"]))
@@ -69,7 +91,7 @@ def compare(forecast: dict[str, Any], before: History, after: History) -> list[V
             # forecast's, so the two figures never match exactly (on the test account a
             # removal read "below" at ~$0 against ~$0). What can be judged is whether the
             # model stopped running.
-            status = "inside" if a is None else "above"
+            status = "inside" if stopped else "above"
         else:
             change = after_month - before_month
             tol = 1e-9 + 1e-6 * max(abs(fc[1]), abs(fc[2]), abs(change))
@@ -94,10 +116,14 @@ def compare(forecast: dict[str, Any], before: History, after: History) -> list[V
 
 def _span(days: float) -> str:
     if days >= 1:
-        return f"{days:.3g} days"
+        return _count(f"{days:.3g}", "day")
     if days * 24 >= 1:
-        return f"{days * 24:.2g} hours"
-    return f"{max(days * 24 * 60, 1):.0f} minutes"
+        return _count(f"{days * 24:.2g}", "hour")
+    return _count(f"{max(days * 24 * 60, 1):.0f}", "minute")
+
+
+def _count(number: str, unit: str) -> str:
+    return f"{number} {unit}" if number == "1" else f"{number} {unit}s"
 
 
 def render_markdown(
@@ -153,7 +179,10 @@ def render_markdown(
         "- Actual = measured cost per month after the merge minus before, from "
         "QUERY_ATTRIBUTION_HISTORY. It includes everything that changed in between: data "
         "growth, other merges, warehouse load. A miss is worth a look, not proof.",
-        "- `no data`: the model has no measured runs in one of the windows.",
+        "- `no data`: the model has no measured runs in one of the windows. For a removed "
+        "model: it is too early to tell that it stopped (the time after the merge must "
+        "hold at least two of its usual runs, and Snowflake must have measured other "
+        "models there).",
     ]
     if pending:
         lines.append(

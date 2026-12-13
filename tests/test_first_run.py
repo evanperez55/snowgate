@@ -335,8 +335,55 @@ def test_a_removed_model_that_stopped_running_is_inside_whatever_the_window_meas
     uid = "model.p.m"
     before = _history(_cost(uid, "WH", "XSMALL"))
     forecast = _removal_forecast(uid, -before.models[uid].monthly_credits() * 0.9)
-    (verdict,) = compare(forecast, before, _history())
+    after = _history(_cost("model.p.other", "WH", "XSMALL"))
+    (verdict,) = compare(forecast, before, after)
     assert verdict.status == "inside" and verdict.after_month == 0
+
+
+def _removed_verdict(after: History):
+    from snowgate.verify import compare
+
+    uid = "model.p.m"
+    before = _history(_cost(uid, "WH", "XSMALL"))  # one run a day
+    (verdict,) = compare(_removal_forecast(uid, -1.0), before, after)
+    return verdict
+
+
+def test_no_runs_an_hour_after_the_merge_do_not_show_that_a_removed_model_stopped():
+    # Seen on the trial pull request, verified an hour after its merge: no model had run
+    # yet, and the comment said "1 of 1 sized forecasts were inside their range".
+    other = _cost("model.p.other", "WH", "XSMALL")
+    hour = History(window_days=1 / 24, models={other.unique_id: other})
+    verdict = _removed_verdict(hour)
+    assert verdict.status == "no data" and verdict.actual is None
+
+    # Long enough for two of its daily runs: now the silence means something.
+    two_days = History(window_days=2, models={other.unique_id: other})
+    assert _removed_verdict(two_days).status == "inside"
+
+
+def test_a_window_in_which_nothing_was_measured_shows_nothing_about_a_removed_model():
+    # Snowflake's cost views lag by hours: an empty window is not a quiet one.
+    assert _removed_verdict(History(window_days=7)).status == "no data"
+
+
+def test_a_removed_model_with_runs_not_attributed_yet_is_no_data():
+    other = _cost("model.p.other", "WH", "XSMALL")
+    after = History(window_days=7, models={other.unique_id: other}, pending={"model.p.m": 3})
+    assert _removed_verdict(after).status == "no data"
+
+
+def test_verify_says_nothing_could_be_checked_when_only_a_removal_is_too_early():
+    from snowgate.verify import compare, render_markdown
+
+    uid = "model.p.m"
+    before = _history(_cost(uid, "WH", "XSMALL"))
+    after = History(window_days=1 / 24)
+    verdicts = compare(_removal_forecast(uid, -1.0), before, after)
+    text = render_markdown(verdicts, 3.0, "2026-12-13 18:40 UTC", before, after)
+    assert "**No forecast could be checked yet.**" in text
+    assert "30 days before and 1 hour after the merge" in text
+    assert "too early to tell that it stopped" in text
 
 
 def test_a_removed_model_that_still_runs_is_above():
