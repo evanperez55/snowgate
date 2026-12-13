@@ -63,6 +63,13 @@ def compare(forecast: dict[str, Any], before: History, after: History) -> list[V
             status = "not sized"
         elif before_month is None or after_month is None:
             status = "no data"
+        elif kind == "removed":
+            # The forecast for a removed model is one figure with no range: "its cost
+            # goes away". The saving measured here comes from another window than the
+            # forecast's, so the two figures never match exactly (on the test account a
+            # removal read "below" at ~$0 against ~$0). What can be judged is whether the
+            # model stopped running.
+            status = "inside" if a is None else "above"
         else:
             change = after_month - before_month
             tol = 1e-9 + 1e-6 * max(abs(fc[1]), abs(fc[2]), abs(change))

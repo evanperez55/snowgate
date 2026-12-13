@@ -97,6 +97,9 @@ Action.
     project and an empty history.
   - The report no longer says changed queries were compared with EXPLAIN when no
     EXPLAIN ran. Small numbers in the audit are never in exponent form.
+  - `snowgate verify` counts a removed model as inside when it stopped running. Its
+    forecast is one figure with no range, so the saving measured in another window
+    never matched it and every removal read as a miss.
   - `python -m snowgate` works.
 - `examples/workflows/snowgate-no-credentials.yml`: the rules and prices from a
   committed history file, with no Snowflake credentials in CI.

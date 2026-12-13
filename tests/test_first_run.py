@@ -305,3 +305,44 @@ def test_models_of_other_dbt_projects_are_not_ghosts(demo_paths, demo_history):
 )
 def test_audit_numbers_are_never_in_exponent_form(value, text):
     assert _plain(value) == text
+
+
+# --- verify: a removed model -----------------------------------------------------------------
+
+
+def _removal_forecast(uid: str, saving: float) -> dict:
+    credits = {"point": saving, "low": saving, "high": saving}
+    return {
+        "estimates": [
+            {
+                "unique_id": uid,
+                "name": "m",
+                "kind": "removed",
+                "summary": "Model removed",
+                "sized": True,
+                "credits_month": credits,
+            }
+        ]
+    }
+
+
+def test_a_removed_model_that_stopped_running_is_inside_whatever_the_window_measured():
+    # The forecast is one figure from a 30-day history; the saving measured around the
+    # merge comes from another window. On the test account that read "below" at ~$0
+    # against ~$0, and "0 of 2 forecasts inside their range".
+    from snowgate.verify import compare
+
+    uid = "model.p.m"
+    before = _history(_cost(uid, "WH", "XSMALL"))
+    forecast = _removal_forecast(uid, -before.models[uid].monthly_credits() * 0.9)
+    (verdict,) = compare(forecast, before, _history())
+    assert verdict.status == "inside" and verdict.after_month == 0
+
+
+def test_a_removed_model_that_still_runs_is_above():
+    from snowgate.verify import compare
+
+    uid = "model.p.m"
+    history = _history(_cost(uid, "WH", "XSMALL"))
+    (verdict,) = compare(_removal_forecast(uid, -1.0), history, history)
+    assert verdict.status == "above"
