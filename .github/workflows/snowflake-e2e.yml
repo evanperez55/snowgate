@@ -23,8 +23,10 @@ on:
 permissions:
   contents: read
 
+# One run per pull request: a new push replaces that pull request's run, never another's.
+# Runs may overlap, they only read from Snowflake.
 concurrency:
-  group: snowflake-e2e
+  group: snowflake-e2e-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:

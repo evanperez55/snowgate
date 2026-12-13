@@ -98,3 +98,21 @@ def test_every_workflow_uses_the_tested_action_versions():
             if ACTION_VERSIONS.get(name) != version:
                 wrong.append(f"{path.name}: {name}@{version}")
     assert wrong == []
+
+
+def test_no_workflow_cancels_the_run_of_another_pull_request():
+    # snowflake-e2e had one group for the whole repository with cancel-in-progress, so a
+    # push to one pull request cancelled the run of another and left its check red.
+    files = [
+        *sorted((ROOT / ".github" / "workflows").glob("*.yml")),
+        *sorted((ROOT / "examples" / "workflows").glob("*.yml")),
+    ]
+    shared = []
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        if "cancel-in-progress: true" not in text:
+            continue
+        group = re.search(r"^  group: (.+)$", text, flags=re.MULTILINE)
+        if group is None or "github.event.pull_request.number" not in group.group(1):
+            shared.append(path.name)
+    assert shared == []
