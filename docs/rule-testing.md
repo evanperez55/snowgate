@@ -10,6 +10,12 @@ and does it fire when someone makes the mistake (misses)? Both were measured on
 | [mitodl/ol-data-platform](https://github.com/mitodl/ol-data-platform) (`src/ol_dbt`) | 94d6386bda | 874 | dbt-duckdb 1.11 (the project's own lint target) |
 | [fivetran/dbt_hubspot](https://github.com/fivetran/dbt_hubspot) | f8448af0eb | 176 | dbt-snowflake 1.12, placeholder profile |
 
+The commit ids in these tables are the tested projects' own and can be looked up in
+their repositories. Commit ids of snowgate itself (for example "run once on b515dc3")
+are from its development history before the first public release. This repository
+starts at 0.1.0 and does not contain that history, so those ids cannot be looked up
+here; they are kept as the record of which rules produced each result.
+
 ## False alarms: `snowgate audit`
 
 The audit treats every model as new, so each rule looks at the whole project.

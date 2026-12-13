@@ -3,6 +3,11 @@
 Goal: measure how close snowgate's forecasts are to the credits Snowflake actually bills,
 before any accuracy claim goes public. Results land in `docs/validation-results.md`.
 
+Commit ids in this document (for example `fc9889b`) are from snowgate's development
+history before its first public release. This repository starts at 0.1.0 and does not
+contain that history, so the ids cannot be looked up here; they are kept as the record
+of which code produced each result.
+
 ## What the experiment does
 
 A small dbt project on Snowflake's TPC-H sample data (15M orders, copied once into a
