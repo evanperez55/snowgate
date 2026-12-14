@@ -17,6 +17,7 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Database",
     "Topic :: Software Development :: Quality Assurance",
 ]
@@ -67,6 +68,9 @@ include = ["/src/snowgate", "/README.md", "/LICENSE", "/pyproject.toml"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+# A warning in the test run is a failure: a deprecation or an unclosed file is fixed
+# when it appears, not when a later Python turns it into an error.
+filterwarnings = ["error"]
 
 [tool.ruff]
 line-length = 100
