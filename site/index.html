@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>snowgate</title>
-<meta name="description" content="snowgate prices every dbt pull request in Snowflake credits before it merges, and can block the expensive ones. Open source CLI and GitHub Action.">
+<title>Snowflake cost forecasts for dbt pull requests · snowgate</title>
+<meta name="description" content="Estimate Snowflake costs before merging a dbt pull request. Check SQL changes, flag expensive rebuilds and set a cost limit with an open-source CLI and GitHub Action.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -97,10 +97,14 @@ pre{background:var(--code);border:1px solid var(--rule);border-radius:8px;paddin
 .plan li{margin:4px 0}
 .tag{font-size:13px;color:var(--soft)}
 .wl{background:var(--glacier);color:#fff}
-.wl form{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) auto;gap:12px;align-items:end;margin-top:18px;max-width:900px}
+.wl form{display:none;grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) auto;gap:12px;align-items:end;margin-top:18px;max-width:900px}
+/* Netlify injects form-name only when it has registered the form. */
+.wl form:has(input[type=hidden][name=form-name][value=cloud]){display:grid}
+.wl form:has(input[type=hidden][name=form-name][value=cloud]) + p{display:none}
+.wl p{margin:14px 0 0;max-width:65ch;color:#e1f1f8}
+.wl .consent{grid-column:1/-1;font-size:15px;margin:0}
 .wl label{display:grid;gap:6px;font-size:15px;font-weight:600}
 .wl input,.wl select{font:16px Archivo,sans-serif;min-height:46px;padding:8px 12px;border-radius:6px;border:2px solid #9fd2e6;background:#fff;color:#0d1b24;width:100%}
-#wlmsg{margin:14px 0 0;min-height:1.5em;font-size:15px}
 .faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 40px}
 .faq details{border-top:1px solid var(--rule);padding:12px 0}
 .faq summary{font-weight:700;cursor:pointer;min-height:32px}
@@ -120,10 +124,10 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--soft);display
 <header class="hero band" id="top">
   <div class="wrap">
     <h1>See what a dbt pull request will cost on Snowflake before it merges</h1>
-    <p class="lede">snowgate compares the pull request with production, prices the difference from your own query history, and comments on the PR. Set a limit and it blocks the merge.</p>
+    <p class="lede">snowgate compares the pull request with production and posts a cost forecast based on your query history. Set a limit and make the check required to block expensive merges.</p>
     <div class="ctas">
       <a class="btn solid" href="#install">Add the GitHub Action</a>
-      <a class="btn ghost" href="#waitlist">Join the Cloud waitlist</a>
+      <a class="btn ghost" href="#waitlist">Get Cloud updates</a>
     </div>
     <div class="pr" role="img" aria-label="A pull request with a snowgate comment estimating plus 6,734 dollars a month">
       <div class="prhead"><b>Simplify fct_orders: rebuild as a table</b><span class="meta">#418 · analytics-dbt</span><span class="chk"><span class="dot"></span>snowgate: failed</span></div>
@@ -190,11 +194,10 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--soft);display
 <section class="band icefield" id="install">
   <div class="wrap two">
     <div>
-      <h2>Two files and a read-only role</h2>
-      <p style="color:var(--soft);margin:0 0 12px">Add the workflow, give snowgate a role that can read <code>ACCOUNT_USAGE</code> and run <code>EXPLAIN</code>. It never reads table contents and never writes.</p>
-      <p style="color:var(--soft);margin:0 0 12px">Run <code>snowgate doctor</code> once. It checks the role, the history and <code>EXPLAIN</code>, and prints the grant for anything missing.</p>
-      <p style="color:var(--soft);margin:0 0 12px">No credentials? Export the history query from Snowsight as CSV. snowgate then prices removals and warehouse changes and flags everything else.</p>
-      <p style="color:var(--soft);margin:0">Exit code 1 means the gate failed, 3 means snowgate itself broke, so a crash never looks like an expensive PR.</p>
+      <h2>Add the check to your dbt workflow</h2>
+      <p style="color:var(--soft);margin:0 0 12px">Start with the <a href="https://github.com/evanperez55/snowgate/blob/main/examples/workflows/snowgate.yml">full GitHub workflow</a>. It compiles both manifests and uses a read-only role to fetch cost history and run <code>EXPLAIN</code>. Adjust the warehouse names, credit price and limits for your team.</p>
+      <p style="color:var(--soft);margin:0 0 12px">Already building the changed models in CI? Uncomment <code>ci-run-results</code> and point it at that build’s output to use measured execution time.</p>
+      <p style="color:var(--soft);margin:0">No Snowflake access in CI? Use the <a href="https://github.com/evanperez55/snowgate/blob/main/examples/workflows/snowgate-no-credentials.yml">no-credentials workflow</a>. Remove its <code>history</code> input to run just the ten rules.</p>
     </div>
     <div>
       <div class="codehead"><b>.github/workflows/snowgate.yml (the snowgate step)</b><button class="copy" id="copybtn" type="button">Copy</button></div>
@@ -202,10 +205,13 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--soft);display
   with:
     base-manifest: base/target/manifest.json
     head-manifest: head/target/manifest.json
-    history: snowgate-history.json
+    history-from-snowflake: "true"
     snowflake-explain: "true"
+    # ci-run-results: head/target/run_results.json
+    credit-price: "3.00"
     warehouse-sizes: |
       TRANSFORM_WH=MEDIUM
+      TRANSFORM_XL_WH=XLARGE
     fail-above: "500"   # USD per month
     fail-on: high</pre>
     </div>
@@ -217,22 +223,33 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--soft);display
     <h2>Free to run in your CI. Cloud when you want it hands-off.</h2>
     <div class="plans">
       <div class="plan"><h3>Open source</h3><div class="price">$0</div><p class="tag">Apache-2.0, runs in your CI</p><ul><li>PR cost forecast and comment</li><li>Merge gate on dollars or severity</li><li>All ten rules</li><li><code>snowgate audit</code></li></ul></div>
-      <div class="plan feat"><h3>Team</h3><div class="price">$199<small>/month</small></div><p class="tag">Planned. Join the waitlist.</p><ul><li>Hosted history, no ACCOUNT_USAGE grant in CI</li><li>Forecast vs actual tracked for every merge, no workflow to maintain</li><li>Slack alert when a model's cost jumps</li><li>Weekly digest of the costliest models</li></ul></div>
-      <div class="plan"><h3>Business</h3><div class="price">$599<small>/month</small></div><p class="tag">Planned. Join the waitlist.</p><ul><li>Budgets per team, tag or owner</li><li>Approval flow for over-budget PRs</li><li>SSO and audit log</li><li>Priority support</li></ul></div>
+      <div class="plan feat"><h3>Team</h3><div class="price">$199<small>/month</small></div><p class="tag">Planned pricing</p><ul><li>Hosted history, no ACCOUNT_USAGE grant in CI</li><li>Forecast vs actual tracked for every merge, no workflow to maintain</li><li>Slack alert when a model's cost jumps</li><li>Weekly digest of the costliest models</li></ul></div>
+      <div class="plan"><h3>Business</h3><div class="price">$599<small>/month</small></div><p class="tag">Planned pricing</p><ul><li>Budgets per team, tag or owner</li><li>Approval flow for over-budget PRs</li><li>SSO and audit log</li><li>Priority support</li></ul></div>
     </div>
   </div>
 </section>
 
 <section class="band wl" id="waitlist">
   <div class="wrap">
-    <h2>Join the Cloud waitlist</h2>
-    <p style="margin:0;max-width:60ch;color:#e1f1f8">Tell us roughly what you spend so the first version is built for teams like yours.</p>
-    <form id="wlform" novalidate>
+    <h2>Get early access to snowgate Cloud</h2>
+    <p>Want hosted cost history and automatic checks against your Snowflake bill? We’re looking for teams to try Cloud first.</p>
+    <form name="cloud" method="post" data-netlify="true" netlify-honeypot="bot-field">
+      <div hidden><label>Leave this blank<input name="bot-field" autocomplete="off"></label></div>
       <label for="wl-email">Work email<input id="wl-email" name="email" type="email" autocomplete="email" required placeholder="you@company.com"></label>
-      <label for="wl-spend">Snowflake spend a month<select id="wl-spend" name="spend"><option>Under $5k</option><option>$5k to $25k</option><option>$25k to $100k</option><option>Over $100k</option></select></label>
-      <button class="btn solid" type="submit">Join</button>
+      <label for="wl-spend">Monthly Snowflake spend
+        <select id="wl-spend" name="spend">
+          <option value="">Prefer not to say</option>
+          <option>Under $5k</option>
+          <option>$5k to under $10k</option>
+          <option>$10k to under $25k</option>
+          <option>$25k to under $100k</option>
+          <option>$100k or more</option>
+        </select>
+      </label>
+      <button class="btn solid" type="submit">Join waitlist</button>
+      <p class="consent">By joining, you agree to hear from Neurova LLC about Cloud early access. Netlify processes this form. No payment required.</p>
     </form>
-    <p id="wlmsg" role="status"></p>
+    <p>For product updates, <a href="https://github.com/evanperez55/snowgate">watch snowgate on GitHub</a> and select Releases.</p>
   </div>
 </section>
 
@@ -241,7 +258,7 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--soft);display
     <h2>Questions</h2>
     <div class="faq">
       <details><summary>Does snowgate read my data?</summary><p>No. It reads query metadata from ACCOUNT_USAGE and runs EXPLAIN, which compiles a query without executing it. Table contents are never read.</p></details>
-      <details><summary>How accurate is it?</summary><p>Measured on a real Snowflake account, with every forecast written before the bill could be read: eight pull requests on a 16-model dbt project, in two rounds. Priced from the pull request's own CI build, 16 of 19 forecasts landed inside their range, the typical error was 1.26x, and no expensive change was called cheap. From cost history and <code>EXPLAIN</code> alone, 3 of 11 did in the first round: scanned bytes do not show a new join or a count of distinct values, so those forecasts are now marked &quot;or higher&quot; instead of given a range. In the second round all four marked that way billed at or above the figure shown. That is one account, small warehouses and one night of runs. Every forecast, misses included, is in the repository. It is meant to catch the 10x mistakes, not to settle invoices.</p></details>
+      <details><summary>How accurate is it?</summary><p>We tested eight pull requests on one Snowflake test account, using 16 dbt models on TPC-H data and XSMALL and SMALL warehouses. We recorded forecasts before billing data arrived. With the PR’s CI build, 16 of 19 forecasts fell inside their range, with a median error factor of 1.26. Using only history and <code>EXPLAIN</code>, 3 of 11 fell inside their range in the first round. For changes such as a new join or distinct count, snowgate now shows a lower bound. All four lower bounds held in the second round. <a href="https://github.com/evanperez55/snowgate/blob/main/docs/VALIDATION.md">See the forecasts and misses.</a></p></details>
       <details><summary>What does it cost to run?</summary><p>EXPLAIN runs in the cloud services layer. The history query runs once a day on an XSMALL warehouse and is cached. snowgate tags its own queries so you can check.</p></details>
       <details><summary>Do I need dbt Cloud?</summary><p>No. It needs two manifest.json files, from dbt Core or dbt Cloud, and works with any CI that can run Python. The GitHub Action is the easiest path.</p></details>
       <details><summary>BigQuery or Databricks?</summary><p>Snowflake only for now. The rules are warehouse-agnostic; pricing is not yet.</p></details>
@@ -306,17 +323,6 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--soft);display
     setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
   });
 
-  const form = document.getElementById('wlform');
-  const msg = document.getElementById('wlmsg');
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    const email = document.getElementById('wl-email').value.trim();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-      msg.textContent = 'Enter a work email address.';
-      return;
-    }
-    msg.textContent = 'This is a preview: the waitlist is not live yet, so nothing was saved.';
-  });
 }
 </script>
 </body>
