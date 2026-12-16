@@ -124,7 +124,7 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--soft);display
 <header class="hero band" id="top">
   <div class="wrap">
     <h1>See what a dbt pull request will cost on Snowflake before it merges</h1>
-    <p class="lede">snowgate compares the pull request with production, prices the difference from your own query history, and comments on the PR. Set a limit and it blocks the merge.</p>
+    <p class="lede">snowgate compares the pull request with production and posts a cost forecast based on your query history. Set a limit and make the check required to block expensive merges.</p>
     <div class="ctas">
       <a class="btn solid" href="#install">Add the GitHub Action</a>
       <a class="btn ghost" href="#waitlist">Get Cloud updates</a>
@@ -194,11 +194,10 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--soft);display
 <section class="band icefield" id="install">
   <div class="wrap two">
     <div>
-      <h2>Two files and a read-only role</h2>
-      <p style="color:var(--soft);margin:0 0 12px">Add the workflow, give snowgate a role that can read <code>ACCOUNT_USAGE</code> and run <code>EXPLAIN</code>. It never reads table contents and never writes.</p>
-      <p style="color:var(--soft);margin:0 0 12px">Run <code>snowgate doctor</code> once. It checks the role, the history and <code>EXPLAIN</code>, and prints the grant for anything missing.</p>
-      <p style="color:var(--soft);margin:0 0 12px">No credentials? Export the history query from Snowsight as CSV. snowgate then prices removals and warehouse changes and flags everything else.</p>
-      <p style="color:var(--soft);margin:0">Exit code 1 means the gate failed, 3 means snowgate itself broke, so a crash never looks like an expensive PR.</p>
+      <h2>Add the check to your dbt workflow</h2>
+      <p style="color:var(--soft);margin:0 0 12px">Start with the <a href="https://github.com/evanperez55/snowgate/blob/main/examples/workflows/snowgate.yml">full GitHub workflow</a>. It compiles both manifests and uses a read-only role to fetch cost history and run <code>EXPLAIN</code>. Adjust the warehouse names, credit price and limits for your team.</p>
+      <p style="color:var(--soft);margin:0 0 12px">Already building the changed models in CI? Uncomment <code>ci-run-results</code> and point it at that build’s output to use measured execution time.</p>
+      <p style="color:var(--soft);margin:0">No Snowflake access in CI? Use the <a href="https://github.com/evanperez55/snowgate/blob/main/examples/workflows/snowgate-no-credentials.yml">no-credentials workflow</a>. Remove its <code>history</code> input to run just the ten rules.</p>
     </div>
     <div>
       <div class="codehead"><b>.github/workflows/snowgate.yml (the snowgate step)</b><button class="copy" id="copybtn" type="button">Copy</button></div>
@@ -206,10 +205,13 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--soft);display
   with:
     base-manifest: base/target/manifest.json
     head-manifest: head/target/manifest.json
-    history: snowgate-history.json
+    history-from-snowflake: "true"
     snowflake-explain: "true"
+    # ci-run-results: head/target/run_results.json
+    credit-price: "3.00"
     warehouse-sizes: |
       TRANSFORM_WH=MEDIUM
+      TRANSFORM_XL_WH=XLARGE
     fail-above: "500"   # USD per month
     fail-on: high</pre>
     </div>
