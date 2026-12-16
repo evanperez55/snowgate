@@ -11,7 +11,8 @@ Snowflake cost forecast for dbt pull requests: open-source CLI + GitHub Action.
   fails if they drift. Regenerate, don't hand-edit.
 - Exit codes are a contract: 0 pass, 1 gate failed, 2 usage, 3 snowgate error.
 - No telemetry without an explicit opt-in.
-- Releases (tags, PyPI, the moving `v0` tag) are made by the maintainer.
+- The maintainer publishes releases (version tags, PyPI and the moving `v0` tag)
+  or explicitly authorizes a delegate for a specific release.
 
 ## Commands
 - Tests + lint: `uv run pytest -q`, `uv run ruff check src tests scripts`,
