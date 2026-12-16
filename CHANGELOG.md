@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (2026-12-13)
+## 0.1.0 (2026-12-16)
 
 First release: a Snowflake cost forecast for dbt pull requests, as a CLI and a GitHub
 Action.
@@ -110,3 +110,4 @@ Action.
   committed history file, with no Snowflake credentials in CI.
 - Manifests of dbt-core 1.2 to 1.12 give the same report on the demo project; tests keep
   the oldest layout (1.2) and the last before the current one (1.7).
+- Tested on Python 3.10 to 3.14; CI runs 3.10, 3.12, 3.13 and 3.14.

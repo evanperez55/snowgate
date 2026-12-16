@@ -198,6 +198,11 @@ def cmd_check(args: argparse.Namespace) -> int:
                 # The forecast and the gate do not depend on the comment: a token that
                 # cannot write (every pull request from a fork) must not fail the check.
                 _warn(comment_failure(exc))
+                # An HTTPError holds the response open: Python 3.14 reports one that is
+                # dropped without being closed.
+                close = getattr(exc, "close", None)
+                if close is not None:
+                    close()
             else:
                 print(f"snowgate: PR comment {action} on {repo}#{pr}", file=sys.stderr)
         else:
