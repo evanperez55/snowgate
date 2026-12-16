@@ -7,6 +7,7 @@ import json
 import os
 import sys
 import warnings
+from collections.abc import Iterable, Iterator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from .history import (
     dynamic_sql,
     dynamic_tables_from_rows,
     history_sql,
+    iter_csv,
     load_history,
     parse_ts,
     rows_from_csv,
@@ -248,13 +250,17 @@ def _window(args: argparse.Namespace):
     return start, end, window_days_between(start, end)
 
 
-def _snowflake_history_rows(sql: str) -> list[dict]:
+def _snowflake_history_rows(sql: str) -> Iterator[dict]:
+    """Rows of a query, one at a time. The connection opens when the first row is asked
+    for and closes after the last: the history of a large account is millions of rows,
+    and `aggregate` keeps only its own record of each."""
     connection = snowflake_connection()
     try:
         cursor = connection.cursor()
         cursor.execute(sql)
         names = [d[0].lower() for d in cursor.description]
-        return [dict(zip(names, r, strict=True)) for r in cursor.fetchall()]
+        for r in cursor:
+            yield dict(zip(names, r, strict=True))
     finally:
         connection.close()
 
@@ -263,13 +269,13 @@ def cmd_history(args: argparse.Namespace) -> int:
     generated = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     since, until, days = _window(args)
     if args.from_csv:
-        rows = rows_from_csv(
+        rows: Iterable[dict] = iter_csv(
             args.from_csv,
             require=("node_id", "start_time", "end_time"),
             timestamps=("start_time", "end_time"),
         )
         if since is not None:
-            rows = [r for r in rows if since <= parse_ts(r["start_time"]) < until]
+            rows = (r for r in rows if since <= parse_ts(r["start_time"]) < until)
     else:
         rows = _snowflake_history_rows(history_sql(args.days, since, until))
     history = aggregate(rows, window_days=days, generated_at=generated)

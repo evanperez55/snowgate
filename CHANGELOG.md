@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (2026-12-13)
+## 0.1.0 (2026-12-16)
 
 First release: a Snowflake cost forecast for dbt pull requests, as a CLI and a GitHub
 Action.
@@ -18,7 +18,8 @@ Action.
   model with `-- snowgate:ignore SG00x` or `meta.snowgate_ignore`.
 - `snowgate history`: builds cost history from Snowflake or from a Snowsight CSV
   (`snowgate sql history` prints the query), split into dbt runs by session;
-  `--since` / `--until` windows.
+  `--since` / `--until` windows. Rows are read one at a time: a million-row export
+  (250 MB) needs about 0.7 GB of memory.
 - `snowgate audit`: most expensive models, ghost models still running in Snowflake,
   tables rebuilt many times a day, and risks already merged.
 - `snowgate verify`: compares a saved forecast with billed cost before and after the
