@@ -137,15 +137,23 @@ def render_markdown(
         totals.high * credit_price,
     )
     if totals.sized and totals.floors:
-        headline = f"{_money(point)}/month or higher"
+        forecast = f"{_money(point)}/month or higher"
     elif totals.sized:
-        headline = f"{_money(point)}/month"
+        forecast = f"{_money(point)}/month"
         rng = _range(low, high)
         if rng:
-            headline += f" (range {rng})"
+            forecast += f" (range {rng})"
     else:
-        headline = "cost change not sized"
-    lines.append(f"## ❄️ snowgate: {headline}")
+        forecast = "cost change not sized"
+
+    if totals.sized and totals.unsized:
+        # A view can be the only priced change alongside a costly, unpriced rebuild.
+        count = totals.sized + totals.unsized
+        lines.append(f"## ❄️ snowgate: partial forecast ({totals.unsized} of {count} not sized)")
+        lines.append("")
+        lines.append(f"**Sized changes only:** {forecast}")
+    else:
+        lines.append(f"## ❄️ snowgate: {forecast}")
     lines.append("")
 
     if gate.configured:
