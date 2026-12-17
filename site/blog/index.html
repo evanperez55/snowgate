@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snowflake costs in dbt · snowgate blog</title>
+<meta name="description" content="Practical guides for dbt reviewers: add cost checks to pull requests, interpret Snowflake EXPLAIN and find jobs that still build deleted models.">
+<link rel="canonical" href="https://snowgate.netlify.app/blog/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/shared.css">
+<link rel="stylesheet" href="/blog/blog.css">
+</head>
+<body>
+<nav aria-label="Main">
+  <a class="brand" href="/"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><g stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M13 2v22M3.5 7.5l19 11M3.5 18.5l19-11"/><path d="M10 4.5l3 2.5 3-2.5M10 21.5l3-2.5 3 2.5"/></g></svg>snowgate</a>
+  <div class="links"><a href="/blog/" aria-current="page">Blog</a><a href="/#install">Install</a><a href="https://github.com/evanperez55/snowgate">GitHub</a></div>
+</nav>
+<main>
+  <header class="band hero">
+    <div class="column">
+      <h1>Snowflake costs in dbt</h1>
+      <p class="lede">Practical guides for reviewing a SQL change, checking the forecast against a real run and tracking down work you thought had stopped.</p>
+    </div>
+  </header>
+  <div class="band">
+    <div class="column posts">
+      <article>
+        <h2><a href="/blog/dbt-cost-gate/">How to add a Snowflake cost check to dbt pull requests</a></h2>
+        <p>Catch a full rebuild without connecting to Snowflake. Then decide which changes deserve a warning and which should block the merge.</p>
+      </article>
+      <article>
+        <h2><a href="/blog/snowflake-explain-dry-run/">Can Snowflake EXPLAIN predict what a dbt change will cost?</a></h2>
+        <p>A daily revenue model scanned the same bytes after we added two distinct counts. See why the forecast missed and what the CI build caught.</p>
+      </article>
+      <article>
+        <h2><a href="/blog/ghost-models/">Ghost models: is Snowflake still running a dbt model you deleted?</a></h2>
+        <p>Use query history and the production manifest to tell an abandoned table from a job that still spends credits.</p>
+      </article>
+    </div>
+  </div>
+</main>
+<footer class="band">
+  <span>snowgate · Apache-2.0 · Neurova LLC</span>
+  <a href="/#install">Add snowgate to your dbt workflow</a>
+</footer>
+</body>
+</html>

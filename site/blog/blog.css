@@ -1,0 +1,35 @@
+.column {
+  max-width: 68ch;
+  margin-inline: auto;
+  font-size: 1.125rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.hero .lede { margin-bottom: 0; }
+.byline { margin: 1.25rem 0 0; color: #e1f1f8; font-size: 1rem; }
+.prose :is(p,li), .posts p { text-wrap: pretty; }
+.prose :is(ul,ol) { padding-inline-start: 1.35em; }
+.prose li + li { margin-top: .75em; }
+.prose h2, .posts h2 { font-size: clamp(1.45rem, 3vw, 1.85rem); line-height: 1.18; }
+.prose h2:not(:first-child) { margin-top: 1.65em; }
+.prose :is(p,li) code { font-size: .86em; }
+.prose pre { font-size: .9rem; line-height: 1.65; }
+.prose table { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.prose th { font-size: inherit; }
+.prose td:last-child { font-weight: 700; }
+.prose a, .posts a { color: var(--save); }
+.prose a:hover, .posts a:hover { text-decoration-thickness: .14em; }
+.posts h2 a { text-decoration-thickness: 1px; }
+.posts p { color: var(--soft); margin: 0; }
+.posts article + article, .next {
+  margin-top: 1.8em;
+  padding-top: 1.8em;
+  border-top: 1px solid var(--rule);
+}
+.next { margin-bottom: 0; }
+::selection { color: var(--ink); background: var(--ice); }
+@media (max-width: 600px) {
+  .column { font-size: 1.0625rem; }
+  nav .links { gap: 4px 14px; }
+  .prose pre { margin-inline: -8px; padding: 12px; }
+}

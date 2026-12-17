@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can Snowflake EXPLAIN predict what a dbt change will cost? · snowgate</title>
+<meta name="description" content="Compare Snowflake EXPLAIN scan estimates with attributed credits from a real dbt benchmark. Learn when to use the pull request’s CI build instead.">
+<link rel="canonical" href="https://snowgate.netlify.app/blog/snowflake-explain-dry-run/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Can Snowflake EXPLAIN predict what a dbt change will cost?">
+<meta property="og:url" content="https://snowgate.netlify.app/blog/snowflake-explain-dry-run/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/shared.css">
+<link rel="stylesheet" href="/blog/blog.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","headline":"Can Snowflake EXPLAIN predict what a dbt change will cost?","datePublished":"2026-12-16","author":{"@type":"Organization","name":"Neurova LLC"},"url":"https://snowgate.netlify.app/blog/snowflake-explain-dry-run/"}
+</script>
+</head>
+<body>
+<nav aria-label="Main">
+  <a class="brand" href="/"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><g stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M13 2v22M3.5 7.5l19 11M3.5 18.5l19-11"/><path d="M10 4.5l3 2.5 3-2.5M10 21.5l3-2.5 3 2.5"/></g></svg>snowgate</a>
+  <div class="links"><a href="/blog/">Blog</a><a href="/#install">Install</a><a href="https://github.com/evanperez55/snowgate">GitHub</a></div>
+</nav>
+<main>
+<article>
+  <header class="band hero">
+    <div class="column">
+      <h1>Can Snowflake EXPLAIN predict what a dbt change will cost?</h1>
+      <p class="byline">Neurova LLC · <time datetime="2026-12-16">December 16, 2026</time></p>
+    </div>
+  </header>
+  <div class="band">
+    <div class="column prose">
+      <p>Our daily revenue model scanned the same bytes before and after a SQL change. Using history and <code>EXPLAIN</code>, we forecast <strong>1.3 times</strong> the previous cost per run. Snowflake attributed <strong>13 times</strong> the compute credits.</p>
+      <p>In that <a href="https://github.com/evanperez55/snowgate/blob/v0.1.0/docs/benchmark2-results-a.md">test-account run</a>, the model still grouped line items by shipping date. The <a href="https://github.com/evanperez55/snowgate/blob/v0.1.0/examples/benchmark2/prs/a/models/agg_revenue_daily.sql">proposed SQL</a> added these measures:</p>
+      <pre tabindex="0" aria-label="New expressions in the daily revenue model"><code class="language-sql">count(distinct order_id) as orders,
+count(distinct part_id) as parts,
+avg(discount) as avg_discount,
+sum(tax) as tax</code></pre>
+      <p>Counting distinct orders and parts requires tracking which values have already appeared in each group. The scan estimate can stay flat while that work grows. The test measured the whole change, so it can’t tell us each expression’s share.</p>
+
+      <h2>What a dry run can tell you</h2>
+      <p>Snowflake’s <a href="https://docs.snowflake.com/en/sql-reference/sql/explain">EXPLAIN</a> compiles a query without executing it. To see how a filter affects the plan, run this example against Snowflake’s sample data, then repeat it without the <code>where</code> clause:</p>
+      <pre tabindex="0" aria-label="Compare Snowflake query plans"><code class="language-sql">explain using json
+select o_custkey, sum(o_totalprice)
+from snowflake_sample_data.tpch_sf10.orders
+where o_orderdate &gt;= '1998-01-01'
+group by 1;</code></pre>
+      <p>Compare <code>GlobalStats.partitionsAssigned</code> and <code>GlobalStats.bytesAssigned</code>. An increase tells you the optimizer expects to scan more data. Those values are upper bounds at compile time. They don’t tell you the warehouse time spent grouping rows or joining them.</p>
+      <p>For a dbt review, use the compiled SQL from both revisions. Check that the models read comparable inputs and take the same incremental branch before interpreting the difference.</p>
+
+      <h2>How often did the forecasts hold?</h2>
+      <p>We tested a 16-model dbt project on TPC-H SF100 in one Snowflake test account, using XSMALL and SMALL warehouses. We recorded forecasts before the attribution data arrived. Here’s how the two methods did on the first five test pull requests:</p>
+      <table>
+        <thead><tr><th scope="col">Evidence used</th><th scope="col">Model forecasts in range</th></tr></thead>
+        <tbody>
+          <tr><td>History and EXPLAIN</td><td>3 of 11</td></tr>
+          <tr><td>History and the PR’s CI build</td><td>10 of 12</td></tr>
+        </tbody>
+      </table>
+      <p>History and EXPLAIN left one additional model unsized. The build-based range covered the revenue model, though the point estimate overshot. A range can include the outcome and still be too wide for a budget decision.</p>
+      <p>Across both rounds, eight test PRs in total, <strong>16 of 19</strong> CI-build forecasts landed inside their ranges. The median error factor was 1.26. With the noise exclusions we defined in advance, the count was 12 of 15. The <a href="https://github.com/evanperez55/snowgate/blob/v0.1.0/docs/VALIDATION.md">validation tables</a> include the misses and scoring rules. These results describe one test project.</p>
+
+      <h2>What to put in the pull request</h2>
+      <p>After that miss, we changed how snowgate reports a plan that adds a join, sort, window or distinct count. The scan-based estimate now says <strong>“or higher”</strong>. All four such estimates held in the second round. That small sample can’t establish a guaranteed minimum.</p>
+      <p>If CI builds the changed models, save that build’s <code>run_results.json</code> before another dbt command overwrites it. With the <a href="https://github.com/evanperez55/snowgate/blob/v0.1.0/docs/snowflake-setup.md">Snowflake connection and history file</a> set up, run:</p>
+      <pre tabindex="0" aria-label="Use the CI build to estimate the change"><code class="language-bash">snowgate check \
+  --base prod/manifest.json \
+  --head target/manifest.json \
+  --history snowgate-history.json --snowflake \
+  --ci-run-results target/run_results.json</code></pre>
+      <p>Snowgate can now combine the measured warehouse time with the historical credit rate for comparable work. Check the report’s basis. A full build in an empty schema won’t measure an incremental merge. For that case, <a href="https://docs.getdbt.com/best-practices/clone-incremental-models">clone the existing incremental table before the CI build</a>.</p>
+      <p class="next">Next: <a href="/blog/dbt-cost-gate/">Choose when a cost check should block a merge</a></p>
+    </div>
+  </div>
+</article>
+</main>
+<footer class="band">
+  <a href="/blog/">All articles</a>
+  <a href="/#install">Add snowgate to your dbt workflow</a>
+</footer>
+</body>
+</html>
