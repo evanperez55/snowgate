@@ -1,0 +1,37 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff,#07141b);
+  --ink: light-dark(#0d1b24,#e6f0f4);
+  --soft: light-dark(#4a5d68,#9fb4bf);
+  --glacier: light-dark(#0a4f6e,#0c3a50);
+  --ice: light-dark(#d6eef8,#123446);
+  --red: light-dark(#d7002a,#ff5c6c);
+  --save: light-dark(#0a6e8c,#5cc8e8);
+  --card: light-dark(#ffffff,#0c1d26);
+  --rule: light-dark(#d3dde2,#22404f);
+  --code: light-dark(#f3f7f9,#0a1a22);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif}
+a{color:inherit;text-underline-offset:.16em}
+a:focus-visible,pre:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.band{padding-block:clamp(28px,4vw,64px);padding-inline:max(5vw,16px)}
+nav{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between;padding:14px max(5vw,16px);background:var(--glacier);color:#fff}
+nav .brand{font-weight:800;font-stretch:112%;font-size:20px;text-decoration:none;display:flex;gap:10px;align-items:center}
+nav .links{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:15px}
+nav .links a{text-decoration:none;opacity:.9;padding:10px 0}
+nav .links a:hover,nav [aria-current]{opacity:1;text-decoration:underline}
+.hero{background:var(--glacier);color:#fff;padding-top:clamp(20px,3vw,40px)}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;font-weight:800;font-stretch:112%;margin:0;max-width:26ch;text-wrap:balance}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.1;letter-spacing:-.02em;font-weight:800;font-stretch:112%;margin:0 0 12px;text-wrap:balance}
+.lede{font-size:18px;max-width:60ch;margin:14px 0 22px;color:#e1f1f8}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--soft);font-size:14px;border-bottom:1px solid var(--rule);padding:8px 10px 8px 0}
+td{border-bottom:1px solid var(--rule);padding:9px 10px 9px 0;vertical-align:top}
+td code,p code,li code{font:14px/1.4 "JetBrains Mono",ui-monospace,monospace;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);border:1px solid var(--rule);border-radius:8px;padding:16px;font:14px/1.5 "JetBrains Mono",ui-monospace,monospace;margin:0;overflow-x:auto}
+pre code{font:inherit}
+/* Leave room below the links for the host's fixed badge. */
+footer.band{padding-block:24px 80px;border-top:1px solid var(--rule);font-size:14px;color:var(--soft);display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}

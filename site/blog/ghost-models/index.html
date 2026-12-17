@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghost models: is Snowflake still running a dbt model you deleted? · snowgate</title>
+<meta name="description" content="Find deleted dbt models in Snowflake query history. Compare node IDs with the production manifest and check which jobs still spend compute credits.">
+<link rel="canonical" href="https://snowgate.netlify.app/blog/ghost-models/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Ghost models: is Snowflake still running a dbt model you deleted?">
+<meta property="og:url" content="https://snowgate.netlify.app/blog/ghost-models/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/shared.css">
+<link rel="stylesheet" href="/blog/blog.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","headline":"Ghost models: is Snowflake still running a dbt model you deleted?","datePublished":"2026-12-16","author":{"@type":"Organization","name":"Neurova LLC"},"url":"https://snowgate.netlify.app/blog/ghost-models/"}
+</script>
+</head>
+<body>
+<nav aria-label="Main">
+  <a class="brand" href="/"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><g stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M13 2v22M3.5 7.5l19 11M3.5 18.5l19-11"/><path d="M10 4.5l3 2.5 3-2.5M10 21.5l3-2.5 3 2.5"/></g></svg>snowgate</a>
+  <div class="links"><a href="/blog/">Blog</a><a href="/#install">Install</a><a href="https://github.com/evanperez55/snowgate">GitHub</a></div>
+</nav>
+<main>
+<article>
+  <header class="band hero">
+    <div class="column">
+      <h1>Ghost models: is Snowflake still running a dbt model you deleted?</h1>
+      <p class="byline">Neurova LLC · <time datetime="2026-12-16">December 16, 2026</time></p>
+    </div>
+  </header>
+  <div class="band">
+    <div class="column prose">
+      <p>You delete <code>legacy_region_report.sql</code>, deploy the change and find the table in Snowflake the next morning. Is it still costing you compute credits?</p>
+      <p>The table alone tells you very little. It can sit there using storage long after its last build. Look for a successful write <strong>after the deployment</strong>. That’s how you distinguish an old table from a job that still rebuilds it.</p>
+
+      <h2>Where a ghost model comes from</h2>
+      <p>A scheduled job might still use a branch that contains the model. A migration can leave a second orchestrator running the old project. Or you may have renamed a model in one deployment while another still selects its old name.</p>
+      <p>Start with the production deployment time rather than the Git merge time. A build between those events may have run exactly the code you expected.</p>
+
+      <h2>Find the last query for each model</h2>
+      <p>With dbt’s default query comment, the SQL sent to Snowflake includes a JSON field such as <code>"node_id": "model.shop.legacy_region_report"</code>. A role with access to <a href="https://docs.snowflake.com/en/sql-reference/account-usage/query_history">QUERY_HISTORY</a> can look for those IDs:</p>
+      <pre tabindex="0" aria-label="Snowflake SQL for recent dbt queries"><code class="language-sql">with recent as (
+  select
+    try_parse_json(regexp_substr(
+      query_text, '/\\*\\s*(\\{[^*]*\\})\\s*\\*/',
+      1, 1, 'e', 1
+    )):node_id::string as node_id,
+    start_time
+  from snowflake.account_usage.query_history
+  where start_time &gt;= dateadd(day, -30, current_timestamp())
+    and execution_status = 'SUCCESS'
+    and contains(query_text, '"node_id"')
+)
+select node_id, count(*) as queries,
+       max(start_time) as last_seen
+from recent
+where node_id like 'model.%'
+group by node_id
+order by last_seen desc;</code></pre>
+      <p>This counts statements, not builds. A single build can issue several statements. Custom comments or truncated query text can also hide IDs. Check a known active model before treating an empty result as evidence.</p>
+      <p>Compare the IDs with the keys under <code>nodes</code> in the deployed <code>manifest.json</code>. Limit the comparison to your project and its packages. For each missing ID, compare <code>last_seen</code> with the deployment time. A row from before the deletion can stay in this report for the rest of the lookback window.</p>
+
+      <h2>Rank the candidates by cost</h2>
+      <p>For a manual check, keep <code>query_id</code> in the first query and join on that field to <a href="https://docs.snowflake.com/en/sql-reference/account-usage/query_attribution_history">QUERY_ATTRIBUTION_HISTORY</a>. Sum <code>credits_attributed_compute</code> for the relevant statements. Attribution can lag by hours and excludes warehouse idle time. A missing credit value is unknown, and removing one query from a shared warehouse may save less than its attributed cost.</p>
+      <p>To do the comparison locally, configure a <a href="https://github.com/evanperez55/snowgate/blob/v0.1.0/docs/snowflake-setup.md">read-only Snowflake connection</a> and set <code>SNOWGATE_CREDIT_PRICE</code> to your contract price in USD per credit. Use the manifest from the production deployment:</p>
+      <pre tabindex="0" aria-label="Run a snowgate project audit"><code class="language-bash">pip install "snowgate[snowflake]"
+snowgate history --snowflake --days 30 --output history.json
+snowgate audit --manifest target/manifest.json \
+  --history history.json</code></pre>
+      <p>The <a href="https://github.com/evanperez55/snowgate/blob/v0.1.0/docs/demo-audit.md">demo audit</a> uses synthetic history. It lists <code>model.shop.legacy_region_report</code> as a ghost because the ID appears in history but is missing from the manifest. The audit groups unrelated projects separately. It doesn’t know when you deployed the deletion.</p>
+
+      <h2>Confirm the job before retiring it</h2>
+      <ol>
+        <li>Inspect the statement text and query type for the missing ID. Look for a table rebuild or merge, then check the user, role, warehouse and query tag to trace it back to a job.</li>
+        <li>Rule out a developer run or a one-off backfill. Match the timestamps to the scheduler and confirm which revision it ran.</li>
+        <li>Check downstream readers with the owner. If the job is obsolete, retire it and watch query history through the next scheduled run. Decide separately whether to keep the table.</li>
+      </ol>
+      <p class="next">Related: <a href="/blog/dbt-cost-gate/">Catch expensive rebuilds during dbt review</a></p>
+    </div>
+  </div>
+</article>
+</main>
+<footer class="band">
+  <a href="/blog/">All articles</a>
+  <a href="/#install">Add snowgate to your dbt workflow</a>
+</footer>
+</body>
+</html>

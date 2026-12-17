@@ -5,6 +5,7 @@ Regenerate with: uv run python scripts/render_demo.py
 
 from __future__ import annotations
 
+import html
 import importlib.util
 import re
 import shlex
@@ -101,8 +102,10 @@ def test_site_findings_match_the_demo(tmp_path):
 def test_site_text_never_uses_the_dark_background_colour():
     # --glacier is #0c3a50 in dark mode: as a text colour it vanished on the dark page
     # (the rule IDs, 2026-12-06). Text needs its own light-dark() pair.
-    site = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
-    assert not re.search(r"(?<![\w-])color:\s*var\(--glacier\)", site)
+    for path in (ROOT / "site").rglob("*"):
+        if path.suffix in {".html", ".css"}:
+            site = path.read_text(encoding="utf-8")
+            assert not re.search(r"(?<![\w-])color:\s*var\(--glacier\)", site), path
 
 
 def test_validation_setup_avoids_current_user_identifier():
@@ -174,11 +177,12 @@ def test_paragraphs_after_lists_start_on_their_own():
 def _documented_commands() -> list[tuple[str, str]]:
     """(file, command line) for every snowgate command line shown to users: inside code
     fences in the Markdown documents, any line that starts with the command in the
-    example workflows. Prose that mentions a command is not a command line."""
+    example workflows, or a shell block in a blog article. Exclude inline prose."""
     files = [
         ROOT / "README.md",
         ROOT / "docs" / "snowflake-setup.md",
         *sorted((ROOT / "examples" / "workflows").glob("*.yml")),
+        *sorted((ROOT / "site" / "blog").glob("*/index.html")),
     ]
     start = re.compile(
         r"(?:\$ |if |uv run )?(snowgate (?:check|history|sql|audit|verify|doctor)\b.*)"
@@ -186,12 +190,16 @@ def _documented_commands() -> list[tuple[str, str]]:
     found = []
     for path in files:
         fenced = False
-        for line in path.read_text(encoding="utf-8").replace("\\\n", " ").splitlines():
+        text = path.read_text(encoding="utf-8")
+        if path.suffix == ".html":
+            blocks = re.findall(r'<code class="language-bash">(.*?)</code>', text, re.S)
+            text = html.unescape("\n".join(blocks))
+        for line in text.replace("\\\n", " ").splitlines():
             stripped = line.strip()
             if stripped.startswith("```"):
                 fenced = not fenced
             elif (fenced or path.suffix != ".md") and (m := start.match(stripped)):
-                found.append((path.name, m.group(1)))
+                found.append((path.relative_to(ROOT).as_posix(), m.group(1)))
     return found
 
 
@@ -200,6 +208,7 @@ def test_every_documented_command_line_is_accepted_by_the_cli():
 
     commands = _documented_commands()
     assert len(commands) >= 14  # the extraction still finds them
+    assert any(name.startswith("site/blog/") for name, _ in commands)
     assert {c.split()[1] for _, c in commands} >= {
         "check",
         "history",
