@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- PR comments and Markdown reports now flag partial forecasts in the heading.
+  When only some changes can be priced, the amount appears below as a subtotal.
+
 ## 0.1.0 (2026-12-16)
 
 First release: a Snowflake cost forecast for dbt pull requests, as a CLI and a GitHub

@@ -368,6 +368,32 @@ def _bare_args(demo_paths, *extra):
     return ["check", "--base", str(demo_paths["base"]), "--head", str(demo_paths["head"]), *extra]
 
 
+def test_new_view_does_not_make_an_unpriced_rebuild_look_free(tmp_path):
+    def manifest(name, models):
+        path = tmp_path / name
+        nodes = {
+            f"model.shop.{model}": {
+                "resource_type": "model",
+                "name": model,
+                "config": {"materialized": materialized},
+                "raw_code": "select 1",
+            }
+            for model, materialized in models.items()
+        }
+        path.write_text(json.dumps({"nodes": nodes}), encoding="utf-8")
+        return str(path)
+
+    base = manifest("base.json", {"orders": "incremental"})
+    head = manifest("head.json", {"orders": "table", "recent": "view"})
+    out = tmp_path / "report.md"
+    assert cli.main(["check", "--base", base, "--head", head, "--output", str(out)]) == 0
+    text = out.read_text(encoding="utf-8")
+    headline = text.splitlines()[1]
+    assert "1 of 2 not sized" in headline and "$" not in headline
+    assert "SG001" in text and "`orders`" in text
+    assert "| `recent` | New model | **~$0**" in text
+
+
 def test_a_pass_over_unsized_changes_says_what_it_did_not_count(demo_paths, tmp_path):
     # A green check next to a change nobody could price read as "this is cheap".
     out = tmp_path / "r.md"
@@ -429,6 +455,8 @@ def test_the_gate_says_what_it_counted_at_a_lower_bound():
     both = Totals(10.0, 5.0, 20.0, 1, 2, floors=1)
     gate = evaluate_gate(both, [], 3.0, 100.0, set())
     text = render_markdown([_floor(), _estimate(2), _estimate(3)], [], both, 3.0, None, gate)
+    assert "2 of 3 not sized" in text.splitlines()[1]
+    assert "Sized changes only:** +$30/month or higher" in text
     assert "2 not sized (listed below) are not counted against the limit. 1 marked" in text
     # A floor already over the limit still fails.
     assert evaluate_gate(totals, [], 3.0, 20.0, set()).failed
