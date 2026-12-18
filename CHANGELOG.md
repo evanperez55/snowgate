@@ -1,9 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 (2026-12-18)
 
 - PR comments and Markdown reports now flag partial forecasts in the heading.
   When only some changes can be priced, the amount appears below as a subtotal.
+- The repository moved to `neurova-llc/snowgate`, and the package links on PyPI
+  point there. Use `neurova-llc/snowgate@v0` in workflows. The previous Action
+  reference still resolved when tested on the release date, but GitHub does not
+  document a redirect for Actions, so update `uses:` lines.
 
 ## 0.1.0 (2026-12-16)
 
