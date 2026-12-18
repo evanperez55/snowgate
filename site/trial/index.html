@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Try Snowgate on one dbt pull request · Snowflake cost pilot</title>
+  <meta name="description" content="Run a free dbt pull request check locally. Start with two manifests and no credentials, then compare your saved forecast with Snowflake query attribution.">
+  <link rel="canonical" href="https://snowgate.netlify.app/trial/">
+  <meta property="og:title" content="Would this dbt change have surprised your reviewer?">
+  <meta property="og:description" content="Check one pull request with two manifests. Keep the files on your machine.">
+  <meta property="og:image" content="https://snowgate.netlify.app/cloud/cross-join.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+  <link rel="stylesheet" href="../shared.css">
+  <link rel="stylesheet" href="../blog/blog.css">
+  <style>
+    .prose pre {white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 18px}
+    .command {display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .command button,.prose a.action {font:600 16px Archivo,system-ui,sans-serif;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:10px 16px;border:1px solid var(--rule);border-radius:6px;background:var(--card);color:var(--save);cursor:pointer}
+    .command button:hover {border-color:var(--save)}
+    .command button:focus-visible {outline:3px solid var(--save);outline-offset:2px}
+    .prose a.action {background:#0a4f6e;color:white;border-color:#0a4f6e}
+    .prose a.action:hover {background:#07658a}
+    .prose aside {margin-top:36px;padding:22px;background:var(--ice);border-radius:8px}
+    .prose aside p:last-child {margin-bottom:0}
+    form {display:none}
+    form:has(input[name=form-name][value=pilot]) {display:block;margin:32px 0;padding:22px;background:var(--wash,var(--code));border-radius:8px}
+    form label {display:block;font-weight:600;font-size:16px}
+    form input,form button {min-height:44px;padding:10px 12px;border:1px solid var(--rule);border-radius:6px;color:var(--ink);background:var(--card);font:inherit}
+    form input {width:100%;margin:6px 0 12px}
+    form button {cursor:pointer;font-weight:600;background:#0a4f6e;color:white}
+    form button:hover {background:#07658a}
+    form :focus-visible {outline:3px solid var(--save);outline-offset:3px}
+    form p:last-child {margin-bottom:0;font-size:15px;color:var(--soft)}
+    .prose details {padding:16px 0;border-top:1px solid var(--rule)}
+    summary {font-weight:700;cursor:pointer}
+    summary:focus-visible {outline:3px solid var(--save)}
+  </style>
+</head>
+<body>
+<nav aria-label="Main">
+  <a class="brand" href="../"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M13 2v22M3.5 7.5l19 11M3.5 18.5l19-11"/><path d="M10 4.5l3 2.5 3-2.5M10 21.5l3-2.5 3 2.5"/></g></svg>snowgate</a>
+  <div class="links"><a href="../cloud/">Cloud preview</a><a href="../blog/">Guides</a><a href="https://github.com/neurova-llc/snowgate">GitHub</a></div>
+</nav>
+<main>
+  <header class="hero band">
+    <div class="column">
+      <h1>Try Snowgate on one dbt pull request</h1>
+      <p class="lede">Choose a change that surprised you, like a model that started rebuilding every hour. Run the check locally with no Snowflake login or merge gate.</p>
+    </div>
+  </header>
+  <div class="band">
+    <div class="column prose">
+      <h2>Start with two manifests</h2>
+      <p>Use a fresh Python 3.10+ environment. Keep <code>manifest.json</code> from the deployed revision under <code>prod/</code> and the PR version under <code>target/</code>. Your CI artifacts may already have both. Adjust the paths below.</p>
+      <div class="command"><strong>Local rules check</strong></div>
+      <pre tabindex="0"><code>python -m pip install snowgate==0.1.1
+snowgate check --base prod/manifest.json --head target/manifest.json --json-output forecast.json</code></pre>
+      <p>For an incremental model changed to a table, look for <strong>SG001</strong>. Without cost evidence, expect <strong>not sized</strong>. An unchanged model or an edit outside the rules may produce no finding.</p>
+      <p><a href="../cloud/">Open the Cloud preview</a> and choose <strong>Open local report</strong> to inspect <code>forecast.json</code>. Keep all files private. You can also read the terminal report directly.</p>
+      <details>
+        <summary>I don’t have two manifests yet</summary>
+        <p>With a configured dbt Core project, run <code>dbt parse</code> in separate checkouts of production and the PR. Copy the production output to <code>prod/manifest.json</code> in your PR working directory. Keep both artifacts out of version control.</p>
+        <p>Prefer an example first? <a href="../blog/dbt-cost-gate/">Try the included shop project</a> or <a href="../cloud/">inspect a real Snowflake experiment</a>.</p>
+      </details>
+      <details>
+        <summary>I want to add it to GitHub Actions</summary>
+        <p>Run this after your workflow prepares both manifests. It requires no Snowflake credentials and sets no cost or severity gate. Setup errors still fail the step.</p>
+        <div class="command"><strong>Workflow step</strong></div>
+        <pre tabindex="0"><code>- uses: neurova-llc/snowgate@v0
+  with:
+    base-manifest: prod/manifest.json
+    head-manifest: target/manifest.json
+    comment: "false"</code></pre>
+      </details>
+      <h2>Would it change your review?</h2>
+      <p>Tell us in one sentence what Snowgate caught, missed or flagged unnecessarily. If setup got in the way, tell us where. Please leave out SQL, manifests, model names, logs, bills and account details.</p>
+      <p><a class="action" href="https://github.com/neurova-llc/snowgate/issues/11">Share feedback on GitHub</a></p>
+      <form name="pilot" method="post" data-netlify="true" netlify-honeypot="bot-field" id="pilot">
+        <h2>Want help with your first PR?</h2>
+        <p>Request a free walkthrough by email. You run the check on your machine and keep the files there.</p>
+        <p hidden><label>Leave this empty<input name="bot-field"></label></p>
+        <label for="email">Work email</label>
+        <input id="email" type="email" name="email" required autocomplete="email" maxlength="254">
+        <button type="submit">Request a walkthrough</button>
+        <p>Neurova LLC will use your email to follow up about this trial only. Netlify processes the form. No mailing list or payment.</p>
+      </form>
+      <h2>Optional: test a forecast before merge</h2>
+      <p>Choose an upcoming change. To measure a forecast fairly, save it before you see the outcome. Use your existing production-like CI build with compiled manifests and <code>run_results.json</code>. Check that incremental models ran incrementally and read the intended inputs.</p>
+      <p>Set up the <a href="https://github.com/neurova-llc/snowgate/blob/v0.1.1/docs/snowflake-setup.md">read-only role</a> in your environment. These steps query Snowflake and can consume credits. Set <code>SNOWGATE_CREDIT_PRICE</code> to your contracted rate for dollar figures. The preview compares credits.</p>
+      <div class="command"><strong>Save a priced forecast</strong></div>
+      <pre tabindex="0"><code>python -m pip install "snowgate[snowflake]==0.1.1"
+snowgate doctor --manifest target/manifest.json
+snowgate history --snowflake --output history.json
+snowgate check --base prod/manifest.json --head target/manifest.json --history history.json --snowflake --ci-run-results target/run_results.json --json-output priced.json</code></pre>
+      <p>Save <code>priced.json</code> alongside the PR revision privately. If the revision changes, save a new forecast. Make sure the one you compare matches the code that merged.</p>
+      <h2>Check what happened after merge</h2>
+      <p>For daily jobs, allow at least a week of runs and time for attribution to arrive. Replace the example timestamp with the actual merge time, including its UTC offset.</p>
+      <div class="command"><strong>Compare seven days on each side</strong></div>
+      <pre tabindex="0"><code>snowgate verify --forecast priced.json --merged-at "2026-12-01 14:00:00 +0000" --snowflake --days 7 --format json --output verify.json</code></pre>
+      <p>Open <code>priced.json</code> and <code>verify.json</code> together in the <a href="../cloud/">preview</a>. The comparison shows monthly changes in attributed credits. Other merges, load and data growth also affect costs. A miss is a reason to investigate. Missing data is not zero.</p>
+      <aside>
+        <h2>Want to automate this?</h2>
+        <p>Use the free <a href="https://github.com/neurova-llc/snowgate/blob/v0.1.1/examples/workflows/snowgate-verify.yml">scheduled verification workflow</a> or <a href="../#waitlist">join the Cloud waitlist</a> for planned hosted tracking and alerts.</p>
+      </aside>
+    </div>
+  </div>
+</main>
+<footer class="band"><a href="../">Snowgate home</a><a href="../cloud/">Explore forecast vs actual</a></footer>
+<script>
+for (const box of document.querySelectorAll('.command')) {
+  const button = document.createElement('button');
+  button.textContent = 'Copy';
+  button.setAttribute('aria-label', 'Copy ' + box.textContent);
+  button.onclick = async () => {
+    const pre = box.nextElementSibling;
+    try {
+      await navigator.clipboard.writeText(pre.textContent);
+      button.textContent = 'Copied';
+    } catch {
+      window.getSelection().selectAllChildren(pre);
+      button.textContent = 'Selected';
+    }
+    setTimeout(() => { button.textContent = 'Copy'; }, 2000);
+  };
+  box.append(button);
+}
+</script>
+</body>
+</html>

@@ -6,6 +6,10 @@
 <title>Snowflake cost forecasts for dbt pull requests · snowgate</title>
 <meta name="description" content="Estimate Snowflake costs before merging a dbt pull request. Check SQL changes, flag expensive rebuilds and set a cost limit with an open-source CLI and GitHub Action.">
 <link rel="canonical" href="https://snowgate.netlify.app/">
+<meta property="og:title" content="Snowgate · Check Snowflake cost before merging a dbt PR">
+<meta property="og:description" content="Try a local check or explore forecast vs actual on a Snowflake test account.">
+<meta property="og:image" content="https://snowgate.netlify.app/cloud/cross-join.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -100,7 +104,7 @@ td.num.down{color:var(--save)}
 <body>
 <nav aria-label="Main">
   <a class="brand" href="#top"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><g stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M13 2v22M3.5 7.5l19 11M3.5 18.5l19-11"/><path d="M10 4.5l3 2.5 3-2.5M10 21.5l3-2.5 3 2.5"/></g></svg>snowgate</a>
-  <div class="links"><a href="#how">How it works</a><a href="#rules">Rules</a><a href="#audit">Audit</a><a href="#install">Install</a><a href="#pricing">Pricing</a><a href="/blog/">Blog</a><a href="https://github.com/neurova-llc/snowgate">GitHub</a></div>
+  <div class="links"><a href="#how">How it works</a><a href="#rules">Rules</a><a href="#audit">Audit</a><a href="#install">Install</a><a href="/cloud/">Cloud preview</a><a href="#pricing">Pricing</a><a href="/blog/">Blog</a><a href="https://github.com/neurova-llc/snowgate">GitHub</a></div>
 </nav>
 
 <header class="hero band" id="top">
@@ -108,8 +112,8 @@ td.num.down{color:var(--save)}
     <h1>See what a dbt pull request will cost on Snowflake before it merges</h1>
     <p class="lede">snowgate compares the pull request with production and posts a cost forecast based on your query history. Set a limit and make the check required to block expensive merges.</p>
     <div class="ctas">
-      <a class="btn solid" href="#install">Add the GitHub Action</a>
-      <a class="btn ghost" href="#waitlist">Get Cloud updates</a>
+      <a class="btn solid" href="/trial/">Try one PR locally</a>
+      <a class="btn ghost" href="/cloud/">Explore forecast vs actual</a>
     </div>
     <div class="pr" role="img" aria-label="A pull request with a snowgate comment estimating plus 6,734 dollars a month">
       <div class="prhead"><b>Simplify fct_orders: rebuild as a table</b><span class="meta">#418 · analytics-dbt</span><span class="chk"><span class="dot"></span>snowgate: failed</span></div>
@@ -204,6 +208,7 @@ td.num.down{color:var(--save)}
 <section class="band" id="pricing">
   <div class="wrap">
     <h2>Free to run in your CI. Cloud when you want it hands-off.</h2>
+    <p><a href="/cloud/">Open the interactive Cloud preview</a> to see where the forecasts missed on a Snowflake test account, or <a href="#waitlist">join the waitlist</a> for hosted monitoring.</p>
     <div class="plans">
       <div class="plan"><h3>Open source</h3><div class="price">$0</div><p class="tag">Apache-2.0, runs in your CI</p><ul><li>PR cost forecast and comment</li><li>Merge gate on dollars or severity</li><li>All ten rules</li><li><code>snowgate audit</code></li></ul></div>
       <div class="plan feat"><h3>Team</h3><div class="price">$199<small>/month</small></div><p class="tag">Planned pricing</p><ul><li>Hosted history, no ACCOUNT_USAGE grant in CI</li><li>Forecast vs actual tracked for every merge, no workflow to maintain</li><li>Slack alert when a model's cost jumps</li><li>Weekly digest of the costliest models</li></ul></div>
