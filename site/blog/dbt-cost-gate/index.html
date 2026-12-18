@@ -37,8 +37,8 @@
       <p>A reviewer can catch the rebuild from two dbt manifests. To decide whether it’s worth paying for, they also need to know how often the job runs and what it costs today.</p>
 
       <h2>Try the check without credentials</h2>
-      <p>From the root of a <a href="https://github.com/neurova-llc/snowgate/tree/v0.1.0">snowgate 0.1.0 checkout</a>, run the demo in a Python environment:</p>
-      <pre tabindex="0" aria-label="Run the demo in a shell"><code class="language-bash">pip install snowgate==0.1.0
+      <p>From the root of a <a href="https://github.com/neurova-llc/snowgate/tree/v0.1.1">snowgate 0.1.1 checkout</a>, run the demo in a Python environment:</p>
+      <pre tabindex="0" aria-label="Run the demo in a shell"><code class="language-bash">pip install snowgate==0.1.1
 snowgate check \
   --base tests/fixtures/demo/base_manifest.json \
   --head tests/fixtures/demo/head_manifest.json</code></pre>
@@ -52,7 +52,7 @@ snowgate check \
     head-manifest: head/target/manifest.json
     comment: "false"</code></pre>
       <p>Read the report in the GitHub Actions job summary. This step runs the rules without posting a comment or setting a failure threshold.</p>
-      <p>If you need to build the manifests, start from the <a href="https://github.com/neurova-llc/snowgate/blob/v0.1.0/examples/workflows/snowgate-no-credentials.yml">no-credentials workflow</a>. Remove <code>history</code> and <code>fail-on</code> for the first pass. The example compares against the target branch. If production trails that branch, use the deployed manifest as your baseline.</p>
+      <p>If you need to build the manifests, start from the <a href="https://github.com/neurova-llc/snowgate/blob/v0.1.1/examples/workflows/snowgate-no-credentials.yml">no-credentials workflow</a>. Remove <code>history</code> and <code>fail-on</code> for the first pass. The example compares against the target branch. If production trails that branch, use the deployed manifest as your baseline.</p>
 
       <h2>Price the change before setting a limit</h2>
       <p>Query history tells you how often a model ran. Snowflake’s query attribution tells you how many compute credits those queries used. To keep credentials out of CI, export the data in Snowsight:</p>
@@ -60,7 +60,7 @@ snowgate check \
 # Run history.sql in Snowsight and download results.csv.
 snowgate history --from-csv results.csv \
   --days 30 --output snowgate-history.json</code></pre>
-      <p>Supply the file through the Action’s <code>history</code> input and set <code>credit-price</code> to your contract price in USD. If the SQL changed, a <a href="/blog/snowflake-explain-dry-run/">comparable CI build</a> can measure work the scan estimate misses. The <a href="https://github.com/neurova-llc/snowgate/blob/v0.1.0/examples/workflows/snowgate.yml">connected workflow</a> shows how to pass the build results and fetch history directly.</p>
+      <p>Supply the file through the Action’s <code>history</code> input and set <code>credit-price</code> to your contract price in USD. If the SQL changed, a <a href="/blog/snowflake-explain-dry-run/">comparable CI build</a> can measure work the scan estimate misses. The <a href="https://github.com/neurova-llc/snowgate/blob/v0.1.1/examples/workflows/snowgate.yml">connected workflow</a> shows how to pass the build results and fetch history directly.</p>
 
       <h2>Decide what should block a merge</h2>
       <p>Review a few reports with the team. Which findings would have changed a decision? Choose the corresponding Action input:</p>
@@ -72,7 +72,7 @@ snowgate history --from-csv results.csv \
       <p>Before requiring the check in branch rules, make sure it runs on every PR subject to those rules. A workflow skipped by a path filter can leave a required check pending. The CLI exits with <code>1</code> for a failed gate, <code>2</code> for usage errors and <code>3</code> for tool errors.</p>
 
       <h2>Check the outcome after merge</h2>
-      <p>Save the Action’s <code>forecast</code> output as an artifact. Once the new model has run and Snowflake has attributed the credits, use <a href="https://github.com/neurova-llc/snowgate/blob/v0.1.0/README.md#was-the-forecast-right"><code>snowgate verify</code></a> to compare the windows before and after the merge. If the numbers disagree, check whether the schedule, input volume or other jobs changed too.</p>
+      <p>Save the Action’s <code>forecast</code> output as an artifact. Once the new model has run and Snowflake has attributed the credits, use <a href="https://github.com/neurova-llc/snowgate/blob/v0.1.1/README.md#was-the-forecast-right"><code>snowgate verify</code></a> to compare the windows before and after the merge. If the numbers disagree, check whether the schedule, input volume or other jobs changed too.</p>
       <p class="next">Related: <a href="/blog/ghost-models/">Check whether a deleted model still runs</a></p>
     </div>
   </div>

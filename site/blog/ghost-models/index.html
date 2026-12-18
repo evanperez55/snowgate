@@ -65,12 +65,12 @@ order by last_seen desc;</code></pre>
 
       <h2>Rank the candidates by cost</h2>
       <p>For a manual check, keep <code>query_id</code> in the first query and join on that field to <a href="https://docs.snowflake.com/en/sql-reference/account-usage/query_attribution_history">QUERY_ATTRIBUTION_HISTORY</a>. Sum <code>credits_attributed_compute</code> for the relevant statements. Attribution can lag by hours and excludes warehouse idle time. A missing credit value is unknown, and removing one query from a shared warehouse may save less than its attributed cost.</p>
-      <p>To do the comparison locally, configure a <a href="https://github.com/neurova-llc/snowgate/blob/v0.1.0/docs/snowflake-setup.md">read-only Snowflake connection</a> and set <code>SNOWGATE_CREDIT_PRICE</code> to your contract price in USD per credit. Use the manifest from the production deployment:</p>
+      <p>To do the comparison locally, configure a <a href="https://github.com/neurova-llc/snowgate/blob/v0.1.1/docs/snowflake-setup.md">read-only Snowflake connection</a> and set <code>SNOWGATE_CREDIT_PRICE</code> to your contract price in USD per credit. Use the manifest from the production deployment:</p>
       <pre tabindex="0" aria-label="Run a snowgate project audit"><code class="language-bash">pip install "snowgate[snowflake]"
 snowgate history --snowflake --days 30 --output history.json
 snowgate audit --manifest target/manifest.json \
   --history history.json</code></pre>
-      <p>The <a href="https://github.com/neurova-llc/snowgate/blob/v0.1.0/docs/demo-audit.md">demo audit</a> uses synthetic history. It lists <code>model.shop.legacy_region_report</code> as a ghost because the ID appears in history but is missing from the manifest. The audit groups unrelated projects separately. It doesn’t know when you deployed the deletion.</p>
+      <p>The <a href="https://github.com/neurova-llc/snowgate/blob/v0.1.1/docs/demo-audit.md">demo audit</a> uses synthetic history. It lists <code>model.shop.legacy_region_report</code> as a ghost because the ID appears in history but is missing from the manifest. The audit groups unrelated projects separately. It doesn’t know when you deployed the deletion.</p>
 
       <h2>Confirm the job before retiring it</h2>
       <ol>
