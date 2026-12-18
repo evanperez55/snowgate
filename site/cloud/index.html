@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Snowflake cost forecast vs actual for dbt · Snowgate Cloud preview</title>
+  <meta name="description" content="Explore 19 dbt model forecasts from a Snowflake test account. Compare the PR build with EXPLAIN or open a Snowgate report in your browser.">
+  <link rel="canonical" href="https://snowgate.netlify.app/cloud/">
+  <meta property="og:title" content="One cross join. The same bytes scanned. 6.7× the credits per run.">
+  <meta property="og:description" content="Explore the model forecasts and misses on one Snowflake test account.">
+  <meta property="og:image" content="https://snowgate.netlify.app/cloud/cross-join.png">
+  <meta property="og:image:alt" content="dim_customer on a Snowflake test account: 0.00082 to 0.00551 attributed credits per run.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="../shared.css">
+  <link rel="stylesheet" href="preview.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+  <script defer src="benchmark.js"></script>
+  <script defer src="preview.js"></script>
+</head>
+<body>
+<nav aria-label="Main">
+  <a class="brand" href="../"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M13 2v22M3.5 7.5l19 11M3.5 18.5l19-11"/><path d="M10 4.5l3 2.5 3-2.5M10 21.5l3-2.5 3 2.5"/></g></svg>snowgate <span>Cloud preview</span></a>
+  <div class="links"><a href="../trial/">Try one PR</a><a href="../#waitlist">Get Cloud updates</a></div>
+</nav>
+<main>
+  <header class="pair">
+    <h1>Forecast vs actual</h1>
+    <div class="actions">
+      <button id="restore" hidden>Back to benchmark</button>
+      <button id="open" class="primary" aria-expanded="false" aria-controls="files">
+        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6V3h6l2 2h8v3M1 8h18l-2 9H3Z"/></svg>Open local report
+      </button>
+    </div>
+  </header>
+  <section id="files" hidden aria-label="Open local report">
+    <p>Select <strong>forecast.json</strong> from <code>snowgate check</code>. After a merge, you can also select the matching <strong>verify.json</strong>. <a href="../trial/">Get the commands</a>.</p>
+    <p>Processed in this tab. Snowgate never uploads or saves your files. Up to 5 MB each. Keep manifests and credentials out.</p>
+    <form>
+      <label>Forecast JSON<input type="file" id="forecast" required accept=".json,application/json"></label>
+      <label>Verification JSON (optional)<input type="file" id="verify" accept=".json,application/json"></label>
+      <button class="primary">View report</button>
+    </form>
+    <p role="alert" id="error"></p>
+  </section>
+  <p id="scope">Measured on one Snowflake test account. TPC-H SF100, eight runs per version, XSMALL and SMALL. <a href="https://github.com/neurova-llc/snowgate/blob/v0.1.1/docs/VALIDATION.md">Method and limitations</a></p>
+  <noscript>Turn on JavaScript to explore, or <a href="../trial/">run the local check</a>.</noscript>
+  <div id="workspace" hidden>
+    <div class="pair results">
+      <p id="score" aria-live="polite"></p>
+      <fieldset id="method">
+        <legend class="visually-hidden">Forecast method</legend>
+        <label><input type="radio" name="method" value="ci" checked>With CI build</label>
+        <label><input type="radio" name="method" value="explain">History + EXPLAIN</label>
+      </fieldset>
+    </div>
+    <section id="inspector" aria-labelledby="model" tabindex="-1">
+      <div class="story">
+        <h2 id="model"></h2>
+        <p id="change"></p>
+        <p id="finding"></p>
+        <div class="controls">
+          <button id="previous" aria-label="Previous model"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M13 4l-6 6 6 6"/></svg></button>
+          <button id="next" aria-label="Next model"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>
+          <a id="source">Source table</a>
+        </div>
+      </div>
+      <figure>
+        <figcaption id="units"></figcaption>
+        <div id="chart"></div>
+        <p id="interval"></p>
+        <div id="rules"></div>
+      </figure>
+    </section>
+    <section class="ledger" aria-labelledby="changes">
+      <div class="pair">
+        <h2 id="changes">Model changes <span id="count"></span></h2>
+        <button id="download"><svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10M5 7l5 5 5-5M3 13v4h14v-4"/></svg>Export CSV</button>
+      </div>
+      <div class="filters">
+        <label>Find a model<input id="search" type="search" placeholder="Search by name"></label>
+        <label id="pr-filter">Pull request<select id="pr"><option value="">All PRs</option></select></label>
+        <label>Verdict<select id="status">
+          <option value="">All results</option><option value="inside">In range</option>
+          <option value="miss">Outside range</option><option value="floor">Lower bound</option>
+          <option value="not sized">Not sized</option><option value="pending">Unverified</option>
+        </select></label>
+        <label id="threshold">Forecast above (credits/run)<input id="limit" type="number" step="any" placeholder="No limit"></label>
+        <button id="reset">Clear filters</button>
+      </div>
+      <p id="empty" hidden role="status">No matching changes. Clear the filters to see all models.</p>
+      <table>
+        <thead><tr><th>Model</th><th id="pr-col">PR</th><th>Forecast</th><th>Range</th><th>Actual</th><th>Verdict</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="note" id="basis">Credits per model run from QUERY_ATTRIBUTION_HISTORY, excluding idle time. Original results include the stale CI input in PR G. Numbers are rounded; verdicts come from the source tables. A lower bound has no upper limit. “Not sized” means evidence was missing.</p>
+    </section>
+  </div>
+  <aside class="pair"><div><h2>How would your PR compare?</h2>
+    <p>Start with two manifests on your machine. No account needed.</p></div>
+    <a class="primary" href="../trial/">Try one pull request</a>
+  </aside>
+</main>
+<footer class="band"><span>Snowgate Cloud preview · Hosted monitoring is planned.</span><a href="../#waitlist">Join the waitlist</a><a href="https://github.com/neurova-llc/snowgate">GitHub</a></footer>
+</body>
+</html>
