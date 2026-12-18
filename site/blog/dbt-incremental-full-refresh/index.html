@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why is my dbt incremental model rebuilding on Snowflake? · snowgate</title>
+<meta name="description" content="Distinguish a dbt full refresh from a full source scan or a costly Snowflake MERGE. Compare two manifests and check what actually ran before changing a filter.">
+<link rel="canonical" href="https://snowgate.netlify.app/blog/dbt-incremental-full-refresh/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Why is my dbt incremental model rebuilding on Snowflake?">
+<meta property="og:url" content="https://snowgate.netlify.app/blog/dbt-incremental-full-refresh/">
+<meta property="og:image" content="https://snowgate.netlify.app/demo/review.png">
+<meta property="og:image:alt" content="The shop example changes fct_orders from incremental to table.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/shared.css">
+<link rel="stylesheet" href="/blog/blog.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","headline":"Why is my dbt incremental model rebuilding on Snowflake?","author":{"@type":"Organization","name":"Neurova LLC"},"url":"https://snowgate.netlify.app/blog/dbt-incremental-full-refresh/","image":"https://snowgate.netlify.app/demo/review.png"}
+</script>
+</head>
+<body>
+<nav aria-label="Main">
+  <a class="brand" href="/"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><g stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M13 2v22M3.5 7.5l19 11M3.5 18.5l19-11"/><path d="M10 4.5l3 2.5 3-2.5M10 21.5l3-2.5 3 2.5"/></g></svg>snowgate</a>
+  <div class="links"><a href="/blog/">Blog</a><a href="/demo/">Demo</a><a href="https://github.com/neurova-llc/snowgate">GitHub</a></div>
+</nav>
+<main>
+<article>
+  <header class="band hero">
+    <div class="column">
+      <h1>Why is my dbt incremental model rebuilding on Snowflake?</h1>
+      <p class="byline">Neurova LLC · dbt pull request review</p>
+    </div>
+  </header>
+  <div class="band">
+    <div class="column prose">
+      <p>A job that usually processes new orders suddenly reads years of data. Before you change the warehouse size, find out which table Snowflake read and what it wrote. An incremental run can read the entire source, scan a large destination, or do both without ever replacing the target table.</p>
+
+      <h2>Did dbt replace the table?</h2>
+      <p>Find the statements for the model in Snowflake Query History. Check the target name, not just the query type. Creating a temporary relation before a <code>MERGE</code> is different from recreating the final orders table.</p>
+      <p>If the final table was rebuilt, check the effective configuration in the two <a href="https://docs.getdbt.com/reference/artifacts/manifest-json">dbt manifests</a> and the command the job ran:</p>
+      <ul>
+        <li><strong>The model became a table.</strong> A change to <code>materialized: table</code> can come from a folder setting in <code>dbt_project.yml</code>, even if the model SQL looks identical.</li>
+        <li><strong>The job requested a refresh.</strong> Check the scheduler for <code>--full-refresh</code>. An explicit <a href="https://docs.getdbt.com/reference/resource-configs/full_refresh"><code>full_refresh</code> resource setting</a> overrides the flag. Leaving it set to <code>true</code> after a backfill forces a rebuild on subsequent runs.</li>
+        <li><strong>The destination was missing.</strong> A first run in an empty CI schema creates the table. It cannot tell you how an incremental production run against an existing table will behave.</li>
+      </ul>
+
+      <h2>Which side of the merge grew?</h2>
+      <p>If the job merged rows, open the query profile and identify the tables behind the scan operators. For a multi-statement materialization, also inspect the query that prepared the incoming rows.</p>
+      <p><strong>Source:</strong> look at the SQL the job actually compiled. Does the time filter appear on the source read? Does it prune data before the expensive join? A unique key tells dbt how to match rows. It doesn’t restrict the input to new rows.</p>
+      <p><strong>Destination:</strong> the incoming rows might be small while Snowflake still has to search a large target for matches. Inspect the generated join condition and the target partitions scanned. A plan for the source <code>SELECT</code> alone cannot show that work.</p>
+      <p>Be careful with <a href="https://docs.getdbt.com/docs/build/incremental-strategy">incremental predicates</a>. Suppose a customer returns an old order today. If the target predicate excludes the original order, the merge can treat the return as a new row. Test a late correction and check key uniqueness before narrowing the match window.</p>
+
+      <h2>Try a review with two manifests</h2>
+      <p>Open the <a href="/demo/">shop pull request</a> and switch to <strong>Manifests only</strong>. Compare <code>fct_orders</code> with <code>fct_order_events</code>. The first changes the materialization. The second is a new incremental model with no visible incremental filter. The demo’s optional cost inputs are synthetic.</p>
+      <p>To reproduce the rules check, extract the <a href="/demo/shop.zip" download>shop ZIP</a>. In a fresh Python 3.10+ environment, run these commands from the extracted directory:</p>
+      <pre tabindex="0" aria-label="Compare the two shop manifests in a POSIX shell"><code class="language-bash">python -m pip install snowgate==0.1.1
+snowgate check \
+  --base prod/manifest.json \
+  --head target/manifest.json</code></pre>
+      <p>Look for <code>SG001</code> on the table change, <code>SG002</code> on the missing filter and <code>SG006</code> on the merge without a target predicate. Treat that last one as a question for the query profile. The manifests don’t record actual pruning. Without pricing evidence the report says <strong>not sized</strong>.</p>
+      <p>For your own PR, ask the author: “Is the backfill meant to happen once? Can you show the next run against an existing table, including a late correction?” That second run is the one you expect to pay for repeatedly.</p>
+      <p class="next"><a href="/trial/">Check your own pull request</a> · <a href="/blog/snowflake-dbt-query-cost/">Trace the credits for a model run</a></p>
+    </div>
+  </div>
+</article>
+</main>
+<footer class="band">
+  <a href="/blog/">All articles</a>
+  <a href="/trial/#pilot">Request a walkthrough</a>
+</footer>
+</body>
+</html>
