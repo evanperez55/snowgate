@@ -12,3 +12,8 @@ column and copyable commands. Leave space under the last link for the host badge
 
 The social preview illustrates the cross-join experiment using the published
 values in `docs/benchmark2-results-e.md`; it is a chart of test data.
+
+The `/demo/` review uses the original shop fixtures. A checkbox includes an
+edit in the forecast; the ice highlight selects the SQL to inspect. Signs and
+text accompany diff colors. `site/demo/review.png` shows the materialization
+lines from the two `fct_orders` manifests and the CLI's SG001 finding.

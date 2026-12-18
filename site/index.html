@@ -30,6 +30,7 @@ h3{font-size:19px;margin:0 0 6px;font-weight:700}
 .btn{display:inline-flex;align-items:center;min-height:44px;padding:10px 18px;border-radius:6px;font-weight:700;text-decoration:none;border:2px solid #fff;font-size:16px;cursor:pointer;font-family:inherit}
 .btn.solid{background:#fff;color:#0a4f6e}
 .btn.ghost{background:transparent;color:#fff}
+@media(max-width:640px){.ctas .btn{width:100%;justify-content:center}.ctas .btn:last-child{border:0;text-decoration:underline}}
 .btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7fd3f0;outline-offset:2px}
 .pr{background:var(--card);color:var(--ink);border-radius:10px 10px 0 0;border:1px solid var(--rule);border-bottom:0;box-shadow:0 -1px 0 rgba(255,255,255,.08)}
 .prhead{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;padding:14px 18px;border-bottom:1px solid var(--rule);font-size:15px}
@@ -112,8 +113,9 @@ td.num.down{color:var(--save)}
     <h1>See what a dbt pull request will cost on Snowflake before it merges</h1>
     <p class="lede">snowgate compares the pull request with production and posts a cost forecast based on your query history. Set a limit and make the check required to block expensive merges.</p>
     <div class="ctas">
-      <a class="btn solid" href="/trial/">Try one PR locally</a>
-      <a class="btn ghost" href="/cloud/">Explore forecast vs actual</a>
+      <a class="btn solid" href="/demo/">Review a sample PR</a>
+      <a class="btn ghost" href="/trial/">Try your own PR</a>
+      <a class="btn ghost" href="/cloud/">Forecast vs actual</a>
     </div>
     <div class="pr" role="img" aria-label="A pull request with a snowgate comment estimating plus 6,734 dollars a month">
       <div class="prhead"><b>Simplify fct_orders: rebuild as a table</b><span class="meta">#418 · analytics-dbt</span><span class="chk"><span class="dot"></span>snowgate: failed</span></div>

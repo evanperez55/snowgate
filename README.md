@@ -1,7 +1,18 @@
 # snowgate
 
-**Catch expensive dbt changes before they merge.** snowgate compares your pull request
-with production, prices the difference in Snowflake credits, and comments on the PR:
+**Catch expensive dbt changes before they merge.** Snowgate is an open-source CLI
+and GitHub Action. It compares a pull request against production, flags risky
+changes and posts a per-model Snowflake cost forecast when there's evidence to price it.
+
+**[Review a sample PR](https://snowgate.netlify.app/demo/)** ·
+[Check your own PR](https://snowgate.netlify.app/trial/) ·
+[Explore measured forecasts and misses](https://snowgate.netlify.app/cloud/)
+
+Try reverting a full rebuild in the browser demo. The sample uses real dbt
+manifests and synthetic cost data. No installation or sign-in required.
+
+<details>
+<summary>See the sample pull request comment with a $500 monthly limit</summary>
 
 > ## ❄️ snowgate: +$6,734/month (range +$815 to +$39,715)
 >
@@ -20,10 +31,23 @@ with production, prices the difference in Snowflake credits, and comments on the
 (Output of `snowgate check` on the demo project in `examples/`, with synthetic cost
 history. Full comment: [docs/demo-comment.md](https://github.com/neurova-llc/snowgate/blob/main/docs/demo-comment.md).)
 
-Snowflake bills surprise teams weeks after the fact: a model quietly switched from
-incremental to table, an `is_incremental()` filter deleted in a refactor, a model moved
-to an XL warehouse "to make it faster". Each one is visible in the pull request, and
-nobody prices it there. snowgate does.
+</details>
+
+## Try a local check
+
+Use your own production and PR manifests or extract the
+[shop ZIP](https://snowgate.netlify.app/demo/shop.zip) and run this from the
+extracted directory in a fresh Python 3.10+ environment:
+
+```bash
+python -m pip install snowgate
+snowgate check --base prod/manifest.json --head target/manifest.json
+```
+
+The example flags `fct_orders` switching from incremental to table (SG001).
+Manifests alone can identify the rebuild. The cost is **not sized** without
+pricing evidence. [Add cost history](#quick-start) or
+[tell us what it caught or missed](https://github.com/neurova-llc/snowgate/issues/11).
 
 **Status: alpha (0.1).** The rules are tested on eleven public dbt projects, nine of them
 on Snowflake (six held out until the rules were frozen); the cost forecasts are measured
