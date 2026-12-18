@@ -21,7 +21,7 @@
 <body>
 <nav aria-label="Main">
   <a class="brand" href="/"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><g stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M13 2v22M3.5 7.5l19 11M3.5 18.5l19-11"/><path d="M10 4.5l3 2.5 3-2.5M10 21.5l3-2.5 3 2.5"/></g></svg>snowgate</a>
-  <div class="links"><a href="/blog/">Blog</a><a href="/#install">Install</a><a href="https://github.com/evanperez55/snowgate">GitHub</a></div>
+  <div class="links"><a href="/blog/">Blog</a><a href="/#install">Install</a><a href="https://github.com/neurova-llc/snowgate">GitHub</a></div>
 </nav>
 <main>
 <article>
@@ -34,7 +34,7 @@
   <div class="band">
     <div class="column prose">
       <p>Our daily revenue model scanned the same bytes before and after a SQL change. Using history and <code>EXPLAIN</code>, we forecast <strong>1.3 times</strong> the previous cost per run. Snowflake attributed <strong>13 times</strong> the compute credits.</p>
-      <p>In that <a href="https://github.com/evanperez55/snowgate/blob/v0.1.0/docs/benchmark2-results-a.md">test-account run</a>, the model still grouped line items by shipping date. The <a href="https://github.com/evanperez55/snowgate/blob/v0.1.0/examples/benchmark2/prs/a/models/agg_revenue_daily.sql">proposed SQL</a> added these measures:</p>
+      <p>In that <a href="https://github.com/neurova-llc/snowgate/blob/v0.1.0/docs/benchmark2-results-a.md">test-account run</a>, the model still grouped line items by shipping date. The <a href="https://github.com/neurova-llc/snowgate/blob/v0.1.0/examples/benchmark2/prs/a/models/agg_revenue_daily.sql">proposed SQL</a> added these measures:</p>
       <pre tabindex="0" aria-label="New expressions in the daily revenue model"><code class="language-sql">count(distinct order_id) as orders,
 count(distinct part_id) as parts,
 avg(discount) as avg_discount,
@@ -61,11 +61,11 @@ group by 1;</code></pre>
         </tbody>
       </table>
       <p>History and EXPLAIN left one additional model unsized. The build-based range covered the revenue model, though the point estimate overshot. A range can include the outcome and still be too wide for a budget decision.</p>
-      <p>Across both rounds, eight test PRs in total, <strong>16 of 19</strong> CI-build forecasts landed inside their ranges. The median error factor was 1.26. With the noise exclusions we defined in advance, the count was 12 of 15. The <a href="https://github.com/evanperez55/snowgate/blob/v0.1.0/docs/VALIDATION.md">validation tables</a> include the misses and scoring rules. These results describe one test project.</p>
+      <p>Across both rounds, eight test PRs in total, <strong>16 of 19</strong> CI-build forecasts landed inside their ranges. The median error factor was 1.26. With the noise exclusions we defined in advance, the count was 12 of 15. The <a href="https://github.com/neurova-llc/snowgate/blob/v0.1.0/docs/VALIDATION.md">validation tables</a> include the misses and scoring rules. These results describe one test project.</p>
 
       <h2>What to put in the pull request</h2>
       <p>After that miss, we changed how snowgate reports a plan that adds a join, sort, window or distinct count. The scan-based estimate now says <strong>“or higher”</strong>. All four such estimates held in the second round. That small sample can’t establish a guaranteed minimum.</p>
-      <p>If CI builds the changed models, save that build’s <code>run_results.json</code> before another dbt command overwrites it. With the <a href="https://github.com/evanperez55/snowgate/blob/v0.1.0/docs/snowflake-setup.md">Snowflake connection and history file</a> set up, run:</p>
+      <p>If CI builds the changed models, save that build’s <code>run_results.json</code> before another dbt command overwrites it. With the <a href="https://github.com/neurova-llc/snowgate/blob/v0.1.0/docs/snowflake-setup.md">Snowflake connection and history file</a> set up, run:</p>
       <pre tabindex="0" aria-label="Use the CI build to estimate the change"><code class="language-bash">snowgate check \
   --base prod/manifest.json \
   --head target/manifest.json \

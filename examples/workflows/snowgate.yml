@@ -60,7 +60,7 @@ jobs:
           done
 
       - id: snowgate
-        uses: evanperez55/snowgate@v0
+        uses: neurova-llc/snowgate@v0
         with:
           base-manifest: base/target/manifest.json
           head-manifest: head/target/manifest.json
