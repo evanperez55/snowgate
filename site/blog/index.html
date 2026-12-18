@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Snowflake costs in dbt · snowgate blog</title>
-<meta name="description" content="Practical guides for dbt reviewers: add cost checks to pull requests, interpret Snowflake EXPLAIN and find jobs that still build deleted models.">
+<meta name="description" content="Review dbt pull requests, diagnose full rebuilds, trace Snowflake credits by query ID, interpret EXPLAIN and find jobs that still build deleted models.">
 <link rel="canonical" href="https://snowgate.netlify.app/blog/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,6 +26,14 @@
   </header>
   <div class="band">
     <div class="column posts">
+      <article>
+        <h2><a href="/blog/dbt-incremental-full-refresh/">Why is my dbt incremental model rebuilding on Snowflake?</a></h2>
+        <p>Tell a full refresh from a full source scan or a costly merge. Try the review with two sample manifests.</p>
+      </article>
+      <article>
+        <h2><a href="/blog/snowflake-dbt-query-cost/">How to check a dbt model’s Snowflake cost by query ID</a></h2>
+        <p>Trace a statement to its attributed credits. Work out what’s missing before you compare a faster run with a cheaper one.</p>
+      </article>
       <article>
         <h2><a href="/blog/dbt-cost-gate/">How to add a Snowflake cost check to dbt pull requests</a></h2>
         <p>Catch a full rebuild without connecting to Snowflake. Then decide which changes deserve a warning and which should block the merge.</p>

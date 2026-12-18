@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to check a dbt model’s Snowflake cost by query ID · snowgate</title>
+<meta name="description" content="Use Snowflake QUERY_HISTORY and QUERY_ATTRIBUTION_HISTORY to trace dbt compute credits, diagnose missing rows and compare model runs after a deployment.">
+<link rel="canonical" href="https://snowgate.netlify.app/blog/snowflake-dbt-query-cost/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="How to check a dbt model’s Snowflake cost by query ID">
+<meta property="og:url" content="https://snowgate.netlify.app/blog/snowflake-dbt-query-cost/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/shared.css">
+<link rel="stylesheet" href="/blog/blog.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","headline":"How to check a dbt model’s Snowflake cost by query ID","author":{"@type":"Organization","name":"Neurova LLC"},"url":"https://snowgate.netlify.app/blog/snowflake-dbt-query-cost/"}
+</script>
+</head>
+<body>
+<nav aria-label="Main">
+  <a class="brand" href="/"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><g stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M13 2v22M3.5 7.5l19 11M3.5 18.5l19-11"/><path d="M10 4.5l3 2.5 3-2.5M10 21.5l3-2.5 3 2.5"/></g></svg>snowgate</a>
+  <div class="links"><a href="/blog/">Blog</a><a href="/demo/">Demo</a><a href="https://github.com/neurova-llc/snowgate">GitHub</a></div>
+</nav>
+<main>
+<article>
+  <header class="band hero">
+    <div class="column">
+      <h1>How to check a dbt model’s Snowflake cost by query ID</h1>
+      <p class="byline">Neurova LLC · Snowflake query attribution</p>
+    </div>
+  </header>
+  <div class="band">
+    <div class="column prose">
+      <p>Your orders model finished faster after a warehouse change. Did it use fewer credits? Start with a completed run and trace its statements by query ID. Multiplying elapsed time by the warehouse rate would charge the model for work other queries may have shared.</p>
+
+      <h2>Find one statement you recognize</h2>
+      <p>Pick a production run and note its time, environment and deployed commit. In Snowsight, use the job’s warehouse, user and time window to find the statement that wrote the target. Confirm it belongs to the model using its <a href="https://docs.getdbt.com/reference/project-configs/query-comment">dbt query comment</a>, a query tag or the job log. A reference to the table name might just be another model reading it.</p>
+      <p>For a standard warehouse, replace the placeholder below with the query ID. Use a role with access to both Account Usage views. Running this diagnostic in a worksheet can consume credits.</p>
+      <pre tabindex="0" aria-label="Find the credits for one Snowflake statement"><code class="language-sql">select
+    q.query_id,
+    q.query_type,
+    q.execution_status,
+    q.warehouse_name,
+    q.warehouse_size,
+    q.end_time,
+    q.bytes_scanned,
+    a.credits_attributed_compute,
+    a.credits_used_query_acceleration
+from snowflake.account_usage.query_history as q
+left join snowflake.account_usage.query_attribution_history as a
+    on a.query_id = q.query_id
+where q.query_id = 'PASTE_QUERY_ID_HERE';</code></pre>
+      <p>The left join keeps the statement visible even when attribution is missing. The last two columns separate warehouse compute from query acceleration. Keep the components consistent across comparisons. A credit figure for one query excludes warehouse idle time and does not represent the whole bill.</p>
+
+      <h2>Why are the credits missing?</h2>
+      <ul>
+        <li><strong>No row at all:</strong> verify the query ID and account. Check whether the statement is visible yet in <a href="https://docs.snowflake.com/en/sql-reference/account-usage/query_history">Account Usage query history</a>. A permissions error needs an access check, not a zero in a report.</li>
+        <li><strong>A row with no attributed compute:</strong> <a href="https://docs.snowflake.com/en/sql-reference/account-usage/query_attribution_history">Snowflake documents up to eight hours of attribution lag</a>. Very short statements can be absent even after the view catches up. Adaptive Warehouses use a different view, <code>QUERY_METERING_HISTORY</code>.</li>
+        <li><strong>Only a tiny amount:</strong> did you pick the temporary view creation rather than the merge? Find the other statements for the same model invocation before drawing a conclusion.</li>
+      </ul>
+
+      <h2>Turn statements into a fair comparison</h2>
+      <p>Collect the distinct query IDs for the model’s preparation and write steps. Keep unrelated tests and downstream readers separate. Mark missing evidence explicitly. If you have attribution for the merge but not for the query that built its temporary table, report a subtotal.</p>
+      <p>Compare like runs on either side of the deployment. Separate backfills, retries and first builds from routine incremental runs. Record changes in input volume, warehouse size and concurrency. Check both credits per completed run and the number of runs in comparable windows. A cheaper query can still consume more credits over a week if the schedule gets busier.</p>
+      <p>Here’s the review note I’d want to read: “We matched the deployed revision to its scheduled runs. The merge got faster. The preparation query is still missing attribution, so we can’t yet conclude that the model got cheaper.”</p>
+      <p class="next">Related: <a href="/blog/dbt-incremental-full-refresh/">Separate full refreshes from source and target scans</a> · <a href="/blog/snowflake-explain-dry-run/">What an EXPLAIN plan misses</a></p>
+    </div>
+  </div>
+</article>
+</main>
+<footer class="band">
+  <a href="/blog/">All articles</a>
+  <a href="/cloud/">Explore forecast vs actual</a>
+</footer>
+</body>
+</html>

@@ -5,6 +5,8 @@
   <url><loc>https://snowgate.netlify.app/cloud/</loc></url>
   <url><loc>https://snowgate.netlify.app/trial/</loc></url>
   <url><loc>https://snowgate.netlify.app/blog/</loc></url>
+  <url><loc>https://snowgate.netlify.app/blog/dbt-incremental-full-refresh/</loc></url>
+  <url><loc>https://snowgate.netlify.app/blog/snowflake-dbt-query-cost/</loc></url>
   <url><loc>https://snowgate.netlify.app/blog/dbt-cost-gate/</loc></url>
   <url><loc>https://snowgate.netlify.app/blog/snowflake-explain-dry-run/</loc></url>
   <url><loc>https://snowgate.netlify.app/blog/ghost-models/</loc></url>
