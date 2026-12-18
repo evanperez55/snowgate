@@ -1,3 +1,3 @@
 """snowgate: catch expensive dbt changes before they merge."""
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
