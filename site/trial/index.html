@@ -52,6 +52,7 @@
   <div class="band">
     <div class="column prose">
       <h2>Start with two manifests</h2>
+      <p>No files handy? <a href="../demo/">Review a sample PR in your browser</a> or <a href="../demo/shop.zip" download>download the shop ZIP</a>. For the ZIP, extract it and run the commands below from that folder.</p>
       <p>Use a fresh Python 3.10+ environment. Keep <code>manifest.json</code> from the deployed revision under <code>prod/</code> and the PR version under <code>target/</code>. Your CI artifacts may already have both. Adjust the paths below.</p>
       <div class="command"><strong>Local rules check</strong></div>
       <pre tabindex="0"><code>python -m pip install snowgate==0.1.1
@@ -61,7 +62,7 @@ snowgate check --base prod/manifest.json --head target/manifest.json --json-outp
       <details>
         <summary>I don’t have two manifests yet</summary>
         <p>With a configured dbt Core project, run <code>dbt parse</code> in separate checkouts of production and the PR. Copy the production output to <code>prod/manifest.json</code> in your PR working directory. Keep both artifacts out of version control.</p>
-        <p>Prefer an example first? <a href="../blog/dbt-cost-gate/">Try the included shop project</a> or <a href="../cloud/">inspect a real Snowflake experiment</a>.</p>
+        <p>See the <a href="../blog/dbt-cost-gate/">full CI walkthrough</a> or <a href="../cloud/">inspect a real Snowflake experiment</a>.</p>
       </details>
       <details>
         <summary>I want to add it to GitHub Actions</summary>
@@ -86,7 +87,7 @@ snowgate check --base prod/manifest.json --head target/manifest.json --json-outp
         <p>Neurova LLC will use your email to follow up about this trial only. Netlify processes the form. No mailing list or payment.</p>
       </form>
       <h2>Optional: test a forecast before merge</h2>
-      <p>Choose an upcoming change. To measure a forecast fairly, save it before you see the outcome. Use your existing production-like CI build with compiled manifests and <code>run_results.json</code>. Check that incremental models ran incrementally and read the intended inputs.</p>
+      <p>Use an upcoming change in your own project for this step. The shop ZIP is for offline checks only. Save your forecast before you see the outcome. Use your existing production-like CI build with compiled manifests and <code>run_results.json</code>. Check that incremental models ran incrementally and read the intended inputs.</p>
       <p>Set up the <a href="https://github.com/neurova-llc/snowgate/blob/v0.1.1/docs/snowflake-setup.md">read-only role</a> in your environment. These steps query Snowflake and can consume credits. Set <code>SNOWGATE_CREDIT_PRICE</code> to your contracted rate for dollar figures. The preview compares credits.</p>
       <div class="command"><strong>Save a priced forecast</strong></div>
       <pre tabindex="0"><code>python -m pip install "snowgate[snowflake]==0.1.1"

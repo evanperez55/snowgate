@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review a dbt pull request · Interactive Snowflake cost demo | Snowgate</title>
+  <meta name="description" content="Review six dbt model changes in your browser. Revert edits, see the Snowflake cost forecast change and compare a budget gate with a rules-only check.">
+  <link rel="canonical" href="https://snowgate.netlify.app/demo/">
+  <meta property="og:title" content="Would you merge this dbt PR?">
+  <meta property="og:description" content="Try a Snowflake cost review with six model edits and synthetic cost data. No install or login.">
+  <meta property="og:image" content="https://snowgate.netlify.app/demo/review.png">
+  <meta property="og:image:alt" content="An incremental dbt model switches to a full rebuild. Snowgate flags the change in an example PR.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+  <link rel="stylesheet" href="../shared.css">
+  <link rel="stylesheet" href="review.css">
+  <script defer src="shop.js"></script>
+  <script defer src="review.js"></script>
+</head>
+<body>
+<nav aria-label="Main">
+  <a class="brand" href="../"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M13 2v22M3.5 7.5l19 11M3.5 18.5l19-11"/><path d="M10 4.5l3 2.5 3-2.5M10 21.5l3-2.5 3 2.5"/></g></svg>snowgate</a>
+  <div class="links"><a href="../trial/">Try your own PR</a><a href="../cloud/">Forecast vs actual</a><a href="https://github.com/neurova-llc/snowgate">GitHub</a></div>
+</nav>
+<main>
+  <header>
+    <h1>Would you merge this dbt PR?</h1>
+    <p>Can you keep three changes and pass the $500 monthly budget check? Uncheck an edit to revert it, or select a model to inspect the SQL.</p>
+    <p class="basis">Shop demo · Real dbt manifests with synthetic history and EXPLAIN data. <a href="../cloud/">See measured Snowflake results</a></p>
+  </header>
+  <noscript><p>Enable JavaScript for the interactive review, or download the example and run it locally below.</p></noscript>
+  <section id="review" aria-label="Review the shop pull request" hidden>
+    <div class="summary">
+      <div role="status" aria-atomic="true">
+        <div class="headline"><strong id="estimate"></strong><b id="gate"></b></div>
+        <p id="range"></p>
+      </div>
+      <fieldset>
+        <legend>Check to apply</legend>
+        <label><input type="radio" name="mode" value="budget" checked>Budget</label>
+        <label><input type="radio" name="mode" value="rules">Manifests only</label>
+      </fieldset>
+    </div>
+    <div class="workspace">
+      <section class="selection" aria-labelledby="list-title">
+        <div class="bar">
+          <h2 id="list-title">Changes <span id="count"></span></h2>
+          <button id="reset">Reset PR</button>
+        </div>
+        <ul id="edits"></ul>
+      </section>
+      <section id="inspector" aria-labelledby="model" tabindex="-1">
+        <div class="bar">
+          <h2 id="model"></h2>
+          <button id="toggle"></button>
+        </div>
+        <p id="state"></p>
+        <pre aria-label="Changed lines in the proposed model"><code id="diff"></code></pre>
+        <div id="findings"></div>
+        <p id="reason"></p>
+        <a class="back" href="#review">Back to changes ↑</a>
+      </section>
+    </div>
+    <div class="bottom">
+      <p id="hint"></p>
+      <button id="share">Copy review link</button>
+      <input id="link" aria-label="Review link" readonly hidden>
+    </div>
+  </section>
+  <aside>
+    <div><h2>Try a pull request from your team</h2>
+      <p>Run the rules locally with two manifests. No Snowflake login needed.</p>
+    </div>
+    <div class="actions"><a class="primary" href="../trial/">Check your own PR</a><a href="../trial/#pilot">Get help by email</a></div>
+  </aside>
+  <section class="replay" aria-labelledby="replay-title">
+    <h2 id="replay-title">Run the original example locally</h2>
+    <p><a href="shop.zip" download>Download the shop ZIP</a> with two trimmed dbt manifests and synthetic history and EXPLAIN inputs. Extract it, then run these commands from the extracted folder in a fresh Python 3.10+ environment.</p>
+    <div class="bar"><strong>All six edits · Budget check</strong><button id="copy" hidden>Copy commands</button></div>
+    <pre tabindex="0"><code id="command">python -m pip install snowgate==0.1.1
+snowgate check --base prod/manifest.json --head target/manifest.json --history history.json --explain-file explain.json --warehouse-size TRANSFORM_WH=MEDIUM --warehouse-size TRANSFORM_XL_WH=XLARGE --credit-price 3 --fail-above 500 --json-output forecast.json</code></pre>
+    <p>Expect exit code <strong>1</strong>: the original PR exceeds the example limit. Open <code>forecast.json</code> in the <a href="../cloud/">report viewer</a> to inspect the changes in credits per month.</p>
+    <details>
+      <summary>Where do these results come from?</summary>
+      <p>Every selection replays a saved Snowgate CLI result for that combination of edits. The budget check compares the point estimate with $500/month, at a sample price of $3 per credit. It ignores the top of the range. Model amounts are rounded separately.</p>
+      <p>Manifests alone can flag a rebuild, but they cannot price this PR. That check uses <code>--fail-on high</code> and fails on any high-severity finding. Neither mode runs a query or sends files to Snowflake.</p>
+      <p><a href="https://github.com/neurova-llc/snowgate/tree/v0.1.1/tests/fixtures/demo">Source fixtures</a> · <a href="https://github.com/neurova-llc/snowgate/blob/main/scripts/render_review.py">How the demo is generated</a></p>
+    </details>
+  </section>
+</main>
+<footer class="band"><a href="../">Snowgate home</a><a href="../cloud/">Forecast vs actual</a><a href="https://github.com/neurova-llc/snowgate/issues/11">Share feedback</a></footer>
+</body>
+</html>
