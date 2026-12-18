@@ -31,7 +31,7 @@ def _with_keys(text: str) -> list[list[str]]:
     lines = text.splitlines()
     blocks = []
     for i, line in enumerate(lines):
-        if not re.search(r"uses: (\./|evanperez55/snowgate@)", line):
+        if not re.search(r"uses: (\./|neurova-llc/snowgate@)", line):
             continue
         start = next(j for j in range(i + 1, len(lines)) if lines[j].strip() == "with:")
         indent = len(lines[start]) - len(lines[start].lstrip()) + 2
@@ -79,7 +79,7 @@ ACTION_VERSIONS = {
     "actions/download-artifact": "v8",
     "astral-sh/setup-uv": "v7",
     "pypa/gh-action-pypi-publish": "release/v1",
-    "evanperez55/snowgate": "v0",
+    "neurova-llc/snowgate": "v0",
 }
 
 

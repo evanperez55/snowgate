@@ -28,9 +28,9 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/evanperez55/snowgate"
-Documentation = "https://github.com/evanperez55/snowgate#readme"
-Issues = "https://github.com/evanperez55/snowgate/issues"
+Homepage = "https://github.com/neurova-llc/snowgate"
+Documentation = "https://github.com/neurova-llc/snowgate#readme"
+Issues = "https://github.com/neurova-llc/snowgate/issues"
 
 [project.optional-dependencies]
 snowflake = ["snowflake-connector-python>=3.10"]

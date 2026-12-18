@@ -3,7 +3,7 @@ name: release
 # Publishes to PyPI when a version tag (v0.1.0, v0.2.3, ...) is pushed. The moving `v0`
 # tag for the Action does not match the pattern and never publishes.
 # Uses PyPI Trusted Publishing: no API token is stored anywhere. PyPI side: a publisher
-# for owner evanperez55, repo snowgate, workflow release.yml, environment pypi.
+# for owner neurova-llc, repo snowgate, workflow release.yml, environment pypi.
 # Run it by hand (Actions > release > Run workflow) for a dry run: every check and the
 # build, against pyproject's version, without the publish job.
 on:

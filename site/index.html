@@ -100,7 +100,7 @@ td.num.down{color:var(--save)}
 <body>
 <nav aria-label="Main">
   <a class="brand" href="#top"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><g stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M13 2v22M3.5 7.5l19 11M3.5 18.5l19-11"/><path d="M10 4.5l3 2.5 3-2.5M10 21.5l3-2.5 3 2.5"/></g></svg>snowgate</a>
-  <div class="links"><a href="#how">How it works</a><a href="#rules">Rules</a><a href="#audit">Audit</a><a href="#install">Install</a><a href="#pricing">Pricing</a><a href="/blog/">Blog</a><a href="https://github.com/evanperez55/snowgate">GitHub</a></div>
+  <div class="links"><a href="#how">How it works</a><a href="#rules">Rules</a><a href="#audit">Audit</a><a href="#install">Install</a><a href="#pricing">Pricing</a><a href="/blog/">Blog</a><a href="https://github.com/neurova-llc/snowgate">GitHub</a></div>
 </nav>
 
 <header class="hero band" id="top">
@@ -177,14 +177,14 @@ td.num.down{color:var(--save)}
   <div class="wrap two">
     <div>
       <h2>Add the check to your dbt workflow</h2>
-      <p style="color:var(--soft);margin:0 0 12px">Start with the <a href="https://github.com/evanperez55/snowgate/blob/main/examples/workflows/snowgate.yml">full GitHub workflow</a>. It compiles both manifests and uses a read-only role to fetch cost history and run <code>EXPLAIN</code>. Adjust the warehouse names, credit price and limits for your team.</p>
+      <p style="color:var(--soft);margin:0 0 12px">Start with the <a href="https://github.com/neurova-llc/snowgate/blob/main/examples/workflows/snowgate.yml">full GitHub workflow</a>. It compiles both manifests and uses a read-only role to fetch cost history and run <code>EXPLAIN</code>. Adjust the warehouse names, credit price and limits for your team.</p>
       <p style="color:var(--soft);margin:0 0 12px">Already building the changed models in CI? Uncomment <code>ci-run-results</code> and point it at that build’s output to use measured execution time.</p>
-      <p style="color:var(--soft);margin:0">No Snowflake access in CI? Use the <a href="https://github.com/evanperez55/snowgate/blob/main/examples/workflows/snowgate-no-credentials.yml">no-credentials workflow</a>. Remove its <code>history</code> input to run just the ten rules.</p>
+      <p style="color:var(--soft);margin:0">No Snowflake access in CI? Use the <a href="https://github.com/neurova-llc/snowgate/blob/main/examples/workflows/snowgate-no-credentials.yml">no-credentials workflow</a>. Remove its <code>history</code> input to run just the ten rules.</p>
       <p><a href="/blog/dbt-cost-gate/">How to choose which changes should block a merge</a></p>
     </div>
     <div>
       <div class="codehead"><b>.github/workflows/snowgate.yml (the snowgate step)</b><button class="copy" id="copybtn" type="button">Copy</button></div>
-<pre id="yaml">- uses: evanperez55/snowgate@v0
+<pre id="yaml">- uses: neurova-llc/snowgate@v0
   with:
     base-manifest: base/target/manifest.json
     head-manifest: head/target/manifest.json
@@ -232,7 +232,7 @@ td.num.down{color:var(--save)}
       <button class="btn solid" type="submit">Join waitlist</button>
       <p class="consent">By joining, you agree to hear from Neurova LLC about Cloud early access. Netlify processes this form. No payment required.</p>
     </form>
-    <p>For product updates, <a href="https://github.com/evanperez55/snowgate">watch snowgate on GitHub</a> and select Releases.</p>
+    <p>For product updates, <a href="https://github.com/neurova-llc/snowgate">watch snowgate on GitHub</a> and select Releases.</p>
   </div>
 </section>
 
@@ -241,7 +241,7 @@ td.num.down{color:var(--save)}
     <h2>Questions</h2>
     <div class="faq">
       <details><summary>Does snowgate read my data?</summary><p>No. It reads query metadata from ACCOUNT_USAGE and runs EXPLAIN, which compiles a query without executing it. Table contents are never read.</p></details>
-      <details><summary>How accurate is it?</summary><p>We tested eight pull requests on one Snowflake test account, using 16 dbt models on TPC-H data and XSMALL and SMALL warehouses. We recorded forecasts before billing data arrived. With the PR’s CI build, 16 of 19 forecasts fell inside their range, with a median error factor of 1.26. Using only history and <code>EXPLAIN</code>, 3 of 11 fell inside their range in the first round. For changes such as a new join or distinct count, snowgate now shows a lower bound. All four lower bounds held in the second round. <a href="https://github.com/evanperez55/snowgate/blob/main/docs/VALIDATION.md">See the forecasts and misses.</a></p></details>
+      <details><summary>How accurate is it?</summary><p>We tested eight pull requests on one Snowflake test account, using 16 dbt models on TPC-H data and XSMALL and SMALL warehouses. We recorded forecasts before billing data arrived. With the PR’s CI build, 16 of 19 forecasts fell inside their range, with a median error factor of 1.26. Using only history and <code>EXPLAIN</code>, 3 of 11 fell inside their range in the first round. For changes such as a new join or distinct count, snowgate now shows a lower bound. All four lower bounds held in the second round. <a href="https://github.com/neurova-llc/snowgate/blob/main/docs/VALIDATION.md">See the forecasts and misses.</a></p></details>
       <details><summary>What does it cost to run?</summary><p>EXPLAIN runs in the cloud services layer. The history query runs once a day on an XSMALL warehouse and is cached. snowgate tags its own queries so you can check.</p></details>
       <details><summary>Do I need dbt Cloud?</summary><p>No. It needs two manifest.json files, from dbt Core or dbt Cloud, and works with any CI that can run Python. The GitHub Action is the easiest path.</p></details>
       <details><summary>BigQuery or Databricks?</summary><p>Snowflake only for now. The rules are warehouse-agnostic; pricing is not yet.</p></details>
@@ -253,7 +253,7 @@ td.num.down{color:var(--save)}
 <footer class="band">
   <span>snowgate · Apache-2.0 · Neurova LLC</span>
   <a href="/blog/snowflake-explain-dry-run/">Can Snowflake EXPLAIN predict cost?</a>
-  <span><a href="https://github.com/evanperez55/snowgate">github.com/evanperez55/snowgate</a></span>
+  <span><a href="https://github.com/neurova-llc/snowgate">github.com/neurova-llc/snowgate</a></span>
 </footer>
 
 <script>

@@ -18,7 +18,7 @@ with production, prices the difference in Snowflake credits, and comments on the
 > 🔴 **SG002** `fct_order_events`: Incremental model has no is_incremental() filter: each run reads the full source.
 
 (Output of `snowgate check` on the demo project in `examples/`, with synthetic cost
-history. Full comment: [docs/demo-comment.md](https://github.com/evanperez55/snowgate/blob/main/docs/demo-comment.md).)
+history. Full comment: [docs/demo-comment.md](https://github.com/neurova-llc/snowgate/blob/main/docs/demo-comment.md).)
 
 Snowflake bills surprise teams weeks after the fact: a model quietly switched from
 incremental to table, an `is_incremental()` filter deleted in a refactor, a model moved
@@ -28,7 +28,7 @@ nobody prices it there. snowgate does.
 **Status: alpha (0.1).** The rules are tested on eleven public dbt projects, nine of them
 on Snowflake (six held out until the rules were frozen); the cost forecasts are measured
 against billed credits on a real Snowflake account, misses included (see
-[Accuracy, honestly](https://github.com/evanperez55/snowgate#accuracy-honestly)). Reports
+[Accuracy, honestly](https://github.com/neurova-llc/snowgate#accuracy-honestly)). Reports
 of forecasts that missed are the most useful issue you can open.
 
 ## How it works
@@ -71,7 +71,7 @@ allowed; no ID silences every rule), or set `meta: {snowgate_ignore: [SG003]}` i
 config (`all` for every rule).
 
 How the rules were tested on eleven public dbt projects, false alarms and missed
-mistakes both, including the projects held out until the rules were frozen: [docs/rule-testing.md](https://github.com/evanperez55/snowgate/blob/main/docs/rule-testing.md).
+mistakes both, including the projects held out until the rules were frozen: [docs/rule-testing.md](https://github.com/neurova-llc/snowgate/blob/main/docs/rule-testing.md).
 
 ## Quick start
 
@@ -92,7 +92,7 @@ snowgate check --base prod/manifest.json --head target/manifest.json \
 ```
 
 Or let it query Snowflake directly (read-only role, see
-[docs/snowflake-setup.md](https://github.com/evanperez55/snowgate/blob/main/docs/snowflake-setup.md)):
+[docs/snowflake-setup.md](https://github.com/neurova-llc/snowgate/blob/main/docs/snowflake-setup.md)):
 
 ```bash
 snowgate doctor --manifest target/manifest.json   # grants, dbt's query comment, EXPLAIN
@@ -122,7 +122,7 @@ It lists the most expensive models, risky patterns already merged (ranked by wha
 affected model costs), tables rebuilt many times a day, and **ghost models**: models that
 are no longer in the project but still run in Snowflake, usually from an old job. Models
 of other dbt projects on the same account are counted in one line, not listed as ghosts.
-Example output: [docs/demo-audit.md](https://github.com/evanperez55/snowgate/blob/main/docs/demo-audit.md).
+Example output: [docs/demo-audit.md](https://github.com/neurova-llc/snowgate/blob/main/docs/demo-audit.md).
 
 `snowgate history` also takes `--since` / `--until` to leave out a backfill or an
 incident from the baseline.
@@ -130,7 +130,7 @@ incident from the baseline.
 ## GitHub Actions
 
 ```yaml
-- uses: evanperez55/snowgate@v0
+- uses: neurova-llc/snowgate@v0
   with:
     base-manifest: base/target/manifest.json
     head-manifest: head/target/manifest.json
@@ -142,10 +142,10 @@ incident from the baseline.
 ```
 
 A complete workflow (compile both sides, comment, gate), with the setup steps, is in
-[examples/workflows/snowgate.yml](https://github.com/evanperez55/snowgate/blob/main/examples/workflows/snowgate.yml).
+[examples/workflows/snowgate.yml](https://github.com/neurova-llc/snowgate/blob/main/examples/workflows/snowgate.yml).
 
 To try it without giving CI any Snowflake credentials, start from
-[examples/workflows/snowgate-no-credentials.yml](https://github.com/evanperez55/snowgate/blob/main/examples/workflows/snowgate-no-credentials.yml):
+[examples/workflows/snowgate-no-credentials.yml](https://github.com/neurova-llc/snowgate/blob/main/examples/workflows/snowgate-no-credentials.yml):
 the rules on every pull request, and prices from a history file you commit. It uses
 `dbt parse`, which never connects.
 
@@ -249,7 +249,7 @@ something to look at, not proof. Nothing is sent anywhere: you see the result, a
 can share it if you want to help improve the estimates.
 
 To have that happen by itself, add
-[examples/workflows/snowgate-verify.yml](https://github.com/evanperez55/snowgate/blob/main/examples/workflows/snowgate-verify.yml):
+[examples/workflows/snowgate-verify.yml](https://github.com/neurova-llc/snowgate/blob/main/examples/workflows/snowgate-verify.yml):
 once a day it finds the pull requests merged 7 days earlier, downloads each one's saved
 forecast, runs `snowgate verify` and posts the result on the pull request, once.
 
@@ -335,7 +335,7 @@ it ran.
   the forecasts hold on larger warehouses, hundreds of models, or over weeks.
 
 Every forecast, the bar set beforehand and the method:
-[docs/VALIDATION.md](https://github.com/evanperez55/snowgate/blob/main/docs/VALIDATION.md).
+[docs/VALIDATION.md](https://github.com/neurova-llc/snowgate/blob/main/docs/VALIDATION.md).
 
 ### What each forecast is made from
 
@@ -398,8 +398,8 @@ What they did establish:
 - Models costing thousandths of a credit a run bill erratically: 0.8 to 47 credits per
   hour of execution, against list rates of 1 and 2.
 
-Tables and method: [docs/VALIDATION.md](https://github.com/evanperez55/snowgate/blob/main/docs/VALIDATION.md).
+Tables and method: [docs/VALIDATION.md](https://github.com/neurova-llc/snowgate/blob/main/docs/VALIDATION.md).
 
 ## License
 
-Apache-2.0: see [LICENSE](https://github.com/evanperez55/snowgate/blob/main/LICENSE).
+Apache-2.0: see [LICENSE](https://github.com/neurova-llc/snowgate/blob/main/LICENSE).
